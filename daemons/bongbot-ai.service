@@ -1,0 +1,24 @@
+[Unit]
+Description=BongBot AI Service
+After=docker.service
+Requires=docker.service
+
+[Service]
+ExecStartPre=-/usr/bin/docker stop bongbot-ai
+ExecStartPre=-/usr/bin/docker rm bongbot-ai
+ExecStartPre=/usr/bin/docker pull mirasi/bongbot-ai:latest
+
+ExecStart=/usr/bin/docker run \
+  --name bongbot-ai \
+  --env-file /etc/bongbot/ai.env \
+  --volume /etc/bongbot/logs:/app/logs \
+  mirasi/bongbot-ai:latest
+
+ExecStop=/usr/bin/docker stop bongbot-ai
+ExecStopPost=/usr/bin/docker rm bongbot-ai
+Restart=on-failure
+
+Type=simple
+
+[Install]
+WantedBy=multi-user.target
