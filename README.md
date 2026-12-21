@@ -1,2 +1,204 @@
 # BongBot-AI
-AI Functionality of BongBot, featuring injectable integration surfaces for bring your own model.
+
+![Build Status](https://img.shields.io/github/actions/workflow/status/PookieSoft/BongBot-AI/deploy.yml?label=Production%20Deploy&logo=github)
+![Coverage](https://codecov.io/gh/PookieSoft/BongBot-AI/branch/main/graph/badge.svg)
+![License](https://img.shields.io/github/license/PookieSoft/BongBot-AI?v=2)
+![Node Version](https://img.shields.io/badge/node-%3E%3D24.0.0-brightgreen?logo=node.js)
+
+A Discord chatbot with a tsundere personality. It is a microservice in the BongBot ecosystem. Replies come from OpenAI or Google Gemini.
+
+- Chat with `/chat`, or mention the bot with a message.
+- With Gemini, each reply comes with a generated image.
+
+## Run with Docker
+
+You need [Docker](https://www.docker.com/get-started), a Discord bot token from the [Discord Developer Portal](https://discord.com/developers/applications), and an OpenAI or Google AI API key. Enable the Message Content intent for your bot in the portal.
+
+1. Clone the repository:
+
+    ```bash
+    git clone https://github.com/PookieSoft/BongBot-AI.git
+    cd BongBot-AI
+    ```
+
+2. Create a `.env` file (see [Environment Variables](#environment-variables)):
+
+    ```bash
+    cp .env.example .env
+    ```
+
+3. Build and run the container. The build needs `NODE_AUTH_TOKEN` (see [Local Development](#local-development)):
+
+    ```bash
+    docker build --secret id=NODE_AUTH_TOKEN,env=NODE_AUTH_TOKEN -t bongbot-ai .
+    docker run --env-file .env --volume ./logs:/app/logs bongbot-ai
+    ```
+
+Use Docker for local development too.
+
+## Environment Variables
+
+| Variable               | Required              | Description                                                   |
+| ---------------------- | --------------------- | ------------------------------------------------------------- |
+| `DISCORD_API_KEY`      | ✅                    | Your Discord bot token                                        |
+| `DISCORD_CHANNEL_ID`   | ❌                    | Default channel ID for info card on bot launch                |
+| `OPENAI_ACTIVE`        | ❌                    | Set to exactly `true` to use OpenAI (default `false`)         |
+| `OPENAI_API_KEY`       | When OpenAI is active | OpenAI API key                                                |
+| `OPENAI_MODEL`         | ❌                    | OpenAI model (default `gpt-4o`)                               |
+| `GOOGLEAI_ACTIVE`      | ❌                    | Set to exactly `true` to use Gemini (default `false`)         |
+| `GOOGLEAI_API_KEY`     | When Gemini is active | Google AI API key                                             |
+| `GOOGLEAI_MODEL`       | ❌                    | Gemini text model (default `gemini-2.5-flash-lite`)           |
+| `GOOGLEAI_IMAGE_MODEL` | ❌                    | Gemini image model (default `gemini-2.5-flash-image-preview`) |
+
+- OpenAI takes precedence if both providers are active.
+- With neither active, the bot replies that no AI service is active.
+
+## Commands
+
+- `/chat input:<message>` - Talk to the bot.
+- Mention the bot with a message to do the same without a slash command.
+
+Chat works only in servers, not in DMs.
+
+## Chat History
+
+- Each server has one shared conversation. The bot sees who said what by nickname.
+- It keeps about the last 100 messages, counting its own replies.
+- **History is held in memory and is lost when the bot restarts.**
+
+## Use in Your Own Bot
+
+Any discord.js bot can run `/chat` alongside its own commands. It needs Node 24 or later. You only import `@pookiesoft/bongbot-ai`: the BongBot code it uses is bundled into the package.
+
+### 1. Install the Package
+
+The package is on GitHub Packages. Add this `.npmrc` to your bot, and set `NODE_AUTH_TOKEN` to a token with `read:packages` (see [Local Development](#local-development)):
+
+```ini
+@pookiesoft:registry=https://npm.pkg.github.com
+//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}
+```
+
+```bash
+npm install @pookiesoft/bongbot-ai discord.js@14
+```
+
+`discord.js` 14 is a peer dependency, so your bot must install it itself.
+
+### 2. Copy the Response Images
+
+Replies without a generated image attach a random picture from `./dist/responses`, relative to your bot's working directory. **Copy the bundled pictures there, or those replies fail:**
+
+```bash
+mkdir -p dist/responses
+cp -r node_modules/@pookiesoft/bongbot-ai/dist/responses/. dist/responses/
+```
+
+Bots built on `@pookiesoft/bongbot-core` usually have this folder already.
+
+### 3. Register the Command with Discord
+
+Set the provider [environment variables](#environment-variables) before your bot starts: they are read when the package is imported.
+
+The `chatbot` export is a ready-made command. Its `data` is a `SlashCommandBuilder`. Send it to Discord with the rest of your commands:
+
+```ts
+import { REST, Routes } from 'discord.js';
+import { chatbot } from '@pookiesoft/bongbot-ai';
+
+const rest = new REST().setToken(process.env.DISCORD_TOKEN!);
+await rest.put(Routes.applicationCommands(process.env.DISCORD_CLIENT_ID!), {
+    body: [chatbot.data.toJSON() /* ...your other commands */],
+});
+```
+
+### 4. Handle the Slash Command
+
+`execute(interaction, client)` does not reply. It returns a reply payload, which your bot sends. Defer first, because a model can take longer than Discord's 3-second limit:
+
+```ts
+import { Client, Events, GatewayIntentBits } from 'discord.js';
+import { chatbot } from '@pookiesoft/bongbot-ai';
+
+type ChatClient = Parameters<typeof chatbot.execute>[1];
+
+const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+const chatClient = client as unknown as ChatClient;
+
+client.on(Events.InteractionCreate, async (interaction) => {
+    if (!interaction.isChatInputCommand() || interaction.commandName !== 'chat') return;
+    await interaction.deferReply();
+    try {
+        await interaction.editReply(await chatbot.execute(interaction, chatClient));
+    } catch (error) {
+        console.error(error);
+        await interaction.editReply('Something went wrong.');
+    }
+});
+
+await client.login(process.env.DISCORD_TOKEN);
+```
+
+- **`execute` throws when a provider fails**, so catch errors as above. Bots started with `@pookiesoft/bongbot-core` already do this.
+- The cast is only for TypeScript. The command reads just `client.user`, so a plain discord.js `Client` works at runtime.
+
+### 5. Chat by Mention (Optional)
+
+To let users chat by mentioning the bot, call `executeLegacy(message, client)` from a message handler. It returns a payload and throws on failure, like `execute`.
+
+It needs the `GuildMessages` and `MessageContent` intents, and Message Content enabled for your bot in the Discord Developer Portal. See [`src/standalone.ts`](src/standalone.ts) for a complete handler.
+
+## Local Development
+
+Dependencies include `@pookiesoft/bongbot-core`, a private GitHub Packages package. You need a GitHub token to install it.
+
+1. Create a GitHub classic personal access token:
+    - Go to **GitHub Settings > Developer settings > Personal access tokens > Tokens (classic)**
+    - Give it the `read:packages` scope
+    - Authorise it for the **PookieSoft** organisation
+
+2. Set the token in your environment:
+
+    ```bash
+    echo 'export NODE_AUTH_TOKEN=ghp_yourTokenHere' >> ~/.bashrc
+    source ~/.bashrc
+    ```
+
+3. Install dependencies:
+
+    ```bash
+    npm install
+    ```
+
+4. Build and run with Docker, as in [Run with Docker](#run-with-docker) step 3.
+
+## Testing
+
+Tests use Vitest. HTTP calls are mocked with MSW, so no API keys are needed:
+
+```bash
+# Run all tests
+npm test
+
+# Watch mode
+npx vitest
+
+# Run specific test file
+npm test -- tests/commands/chat_ai.test.ts
+```
+
+## Contributing
+
+1. Fork the repository
+2. Create a feature branch: `git checkout -b feature-name`
+3. Make your changes and add tests
+4. Run tests: `npm test`
+5. Commit your changes: `git commit -am 'Add feature'`
+6. Push to the branch: `git push origin feature-name`
+7. Submit a pull request
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the rules on AI-assisted contributions.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
