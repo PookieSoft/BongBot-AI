@@ -1,10 +1,10 @@
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { http, HttpResponse } from 'msw';
-import config, { EMBED_BUILDER } from '@pookiesoft/bongbot-core';
+import config, { EMBED_BUILDER, LOGGER } from '@pookiesoft/bongbot-core';
 import type { ExtendedClient } from '@pookiesoft/bongbot-core';
 import type { ChatInputCommandInteraction, Message } from 'discord.js';
 import chatbot from '../../src/commands/chat_ai.js';
-import { OPENAI_URL, server } from '../mocks/server.js';
+import { GEMINI_IMAGE_URL, GEMINI_TEXT_URL, OPENAI_URL, geminiReply, server } from '../mocks/server.js';
 
 const { openai, googleai } = config.apis;
 const RANDOM_FILE_PAYLOAD = { embeds: [], files: [] } as any;
@@ -150,7 +150,90 @@ describe('chat command', () => {
             expect(requests).toHaveLength(1);
         });
     });
+
+    describe('with Google AI active', () => {
+        beforeEach(() => {
+            googleai.active = true;
+        });
+
+        it('shows the reply with a generated image and footer', async () => {
+            const { embeds, files } = (await chatbot.execute(createInteraction(), FAKE_CLIENT)) as any;
+
+            expect(embeds[0].toJSON()).toEqual({
+                description: '### gemini response',
+                thumbnail: { url: 'attachment://tsundere.png' },
+                footer: {
+                    text: expect.stringContaining('Images and text are AI generated'),
+                    icon_url: 'https://example.com/avatar.png',
+                },
+            });
+            expect(files[0].name).toBe('tsundere.png');
+            expect(files[0].attachment.toString()).toBe('image');
+            expect(mockRandomFileEmbed).not.toHaveBeenCalled();
+        });
+
+        it('sends the personality prompt and earlier conversation', async () => {
+            const bodies = captureGemini(GEMINI_TEXT_URL, [{ text: 'gemini response' }]);
+            await chatbot.execute(createInteraction({ input: 'first' }), FAKE_CLIENT);
+            await chatbot.execute(createInteraction({ input: 'second' }), FAKE_CLIENT);
+
+            expect(JSON.stringify(bodies[1].systemInstruction)).toContain('Tsundere');
+            expect(bodies[1].contents.slice(0, 3)).toEqual([
+                { role: 'user', parts: [{ text: 'Nick: first' }] },
+                { role: 'model', parts: [{ text: 'gemini response' }] },
+                { role: 'user', parts: [{ text: 'Nick: second' }] },
+            ]);
+        });
+
+        it('asks for an image that matches the reply', async () => {
+            const bodies = captureGemini(GEMINI_IMAGE_URL, []);
+            await chatbot.execute(createInteraction(), FAKE_CLIENT);
+            expect(bodies[0].contents[0].parts[0].text).toContain('text response: gemini response');
+        });
+
+        it('logs the failure and falls back to a random file when no image is returned', async () => {
+            const logError = vi.spyOn(LOGGER.default, 'error');
+            captureGemini(GEMINI_IMAGE_URL, [{ text: 'no image' }]);
+
+            expect(await chatbot.execute(createInteraction(), FAKE_CLIENT)).toBe(RANDOM_FILE_PAYLOAD);
+
+            expect(mockRandomFileEmbed).toHaveBeenCalledWith('gemini response');
+            expect(logError).toHaveBeenCalledWith(
+                expect.objectContaining({ message: expect.stringContaining('Image generation failed') })
+            );
+        });
+
+        it('falls back to a random file when the image API fails', async () => {
+            server.use(http.post(GEMINI_IMAGE_URL, () => new HttpResponse(null, { status: 500 })));
+            expect(await chatbot.execute(createInteraction(), FAKE_CLIENT)).toBe(RANDOM_FILE_PAYLOAD);
+            expect(mockRandomFileEmbed).toHaveBeenCalledWith('gemini response');
+        });
+
+        it('throws when the reply has no text', async () => {
+            captureGemini(GEMINI_TEXT_URL, [{ text: '' }]);
+            await expect(chatbot.execute(createInteraction(), FAKE_CLIENT)).rejects.toThrow(
+                'No response from AI - potentially malicious prompt?'
+            );
+        });
+
+        it('throws when the API key is missing', async () => {
+            googleai.apikey = null;
+            await expect(chatbot.execute(createInteraction(), FAKE_CLIENT)).rejects.toThrow('Google API key not set');
+        });
+    });
 });
+
+/** records Gemini request bodies and answers them with the given parts */
+function captureGemini(url: string, parts: object[]) {
+    const bodies: any[] = [];
+    server.use(
+        http.post(url, async ({ request }) => {
+            bodies.push(await request.json());
+            return HttpResponse.json(geminiReply(parts));
+        })
+    );
+    return bodies;
+}
 
 /** records OpenAI requests and answers them with "reply 1", "reply 2", ... */
 function captureOpenAI() {
