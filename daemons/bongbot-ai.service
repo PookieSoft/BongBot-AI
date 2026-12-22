@@ -12,6 +12,7 @@ ExecStart=/usr/bin/docker run \
   --name bongbot-ai \
   --env-file /etc/bongbot/ai.env \
   --volume /etc/bongbot/logs:/app/logs \
+  --volume /etc/bongbot/ai-data:/app/data \
   mirasi/bongbot-ai:latest
 
 ExecStop=/usr/bin/docker stop bongbot-ai

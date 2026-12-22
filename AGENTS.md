@@ -60,8 +60,9 @@ The rules in this file are specific to this project and take precedence over the
         - `build_commands.ts` - Builds the command list passed to bongbot-core
         - `chat_ai.ts` - The `/chat` command: `getData(model, options)` returns a `ChatCommand` with its own model and history
     - `helpers/cooldown.ts` - The per-user chat cooldown
+    - `helpers/open_database.ts` - Opens the SQLite database and migrates its tables
     - `images/` - `ImageProvider` contract (`types.ts`) the default one, which searches a booru (`booru.ts`), and the optional Gemini generator (`gemini_images.ts`)
-    - `history/` - `ChatHistoryStore` contract (`types.ts`) and the in-memory store
+    - `history/` - `ChatHistoryStore` contract (`types.ts`), the default SQLite store and the in-memory one
     - `models/` - `AiModel` contract (`types.ts`) and the `chatgpt` and `gemini` models
         - `model_failure.ts` - The model timeout, and what users are told when a model fails
         - `select_model.ts` - Picks the standalone bot's model from the environment
@@ -70,6 +71,7 @@ The rules in this file are specific to this project and take precedence over the
     - `mocks/server.ts` - MSW server and default OpenAI and Gemini handlers
 - `daemons/` - systemd units for production and per-branch dev deployments
 - `logs/` - Runtime logs (in `.gitignore`, never commit)
+- `data/` - The SQLite database, with users' messages (in `.gitignore`, never commit)
 
 ## Shared Code (bongbot-core)
 
@@ -164,7 +166,7 @@ Commands are registered in `src/commands/build_commands.ts`. Add new commands to
 
 Tests use **Vitest** (not Jest) with MSW for HTTP mocking. Configuration lives in `vitest.config.ts`. Unhandled HTTP requests fail the test, so no test can reach a real provider.
 
-- Test the command with a fake `AiModel`, and each real model with MSW. Each command has its own chat history, so build a new one per test.
+- Test the command with a fake `AiModel`, and each real model with MSW. Build a new command per test: `tests/setup.ts` keeps each one's chat history in memory.
 - `tests/esbuild_config.test.ts` builds the library bundle into `dist/` and imports it under Node.
 - `tests/published_types.test.ts` compiles a small bot against the published types, without bongbot-core. Published types must not import it, because consumers do not have it.
 

@@ -1,5 +1,7 @@
 export { default as chatbot, ChatCommand } from './commands/chat_ai.js';
 export type { ChatCommandOptions } from './commands/chat_ai.js';
+export { MemoryChatHistoryStore } from './history/memory_chat_history_store.js';
+export { SqliteChatHistoryStore } from './history/sqlite_chat_history_store.js';
 export type { ChatHistoryStore } from './history/types.js';
 export { createGeminiImages, geminiImages } from './images/gemini_images.js';
 export type { GeminiImagesOptions } from './images/gemini_images.js';

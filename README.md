@@ -31,10 +31,10 @@ You need [Docker](https://www.docker.com/get-started), a Discord bot token from 
 
     ```bash
     docker build --secret id=NODE_AUTH_TOKEN,env=NODE_AUTH_TOKEN -t bongbot-ai .
-    docker run --env-file .env --volume ./logs:/app/logs bongbot-ai
+    docker run --env-file .env --volume ./logs:/app/logs --volume ./data:/app/data bongbot-ai
     ```
 
-    The volume keeps the logs when the container is removed. Without it, the bot warns once and logs to the console, which `docker logs` shows.
+    The volumes keep the logs and the [chat history](#chat-history) when the container is replaced. Without the logs volume, the bot warns once and logs to the console, which `docker logs` shows.
 
 Use Docker for local development too.
 
@@ -53,6 +53,7 @@ Use Docker for local development too.
 | `GOOGLEAI_MODEL`       | ❌                    | Gemini text model (default `gemini-3.1-flash-lite`)                          |
 | `GOOGLEAI_IMAGE_MODEL` | ❌                    | Gemini image model (default `gemini-3.1-flash-image`, paid keys only)        |
 | `AI_COOLDOWN_SECONDS`  | ❌                    | Seconds each user waits between messages (default `10`, `0` turns it off)    |
+| `AI_DATABASE_PATH`     | ❌                    | Where to keep the [chat history](#chat-history) (default `./data/ai.db`)     |
 | `AI_TIMEOUT_SECONDS`   | ❌                    | Seconds to wait for the model before giving up (default `30`, at most `900`) |
 | `AI_IMAGE_PROVIDER`    | ❌                    | Where [pictures](#pictures) come from: `booru` (default) or `gemini`         |
 | `AI_IMAGE_SEARCH`      | ❌                    | What to search the booru for, e.g. `tsundere` (no default)                   |
@@ -130,7 +131,31 @@ Set `AI_IMAGE_PROVIDER=gemini` to have Gemini draw a new picture for each reply,
 - Each channel or thread has its own conversation, shared by everyone in it. The bot sees who said what by their nickname, or their display name or username if they have none.
 - It keeps the last 100 messages, counting its own replies, up to 20,000 characters in total. The oldest are dropped first.
 - A conversation is forgotten after an hour without a reply from the bot.
-- **History is held in memory and is lost when the bot restarts.**
+
+### Storage
+
+Conversations are saved in a SQLite database at `AI_DATABASE_PATH` (`/app/data/ai.db` in the container), so they survive restarts.
+
+**Mount `/app/data` as a volume, or history is lost when the container is replaced.**
+
+- **Users' messages are written to disk,** with their display names. They are not encrypted. `/help` says that they are saved.
+- **Forgotten messages are deleted from the file,** not just hidden. The bot checks every minute, and when it starts. Backups keep their own copies.
+- The database updates itself when a new version of the bot needs it to. The bot stops at startup if the database comes from a newer version, or cannot be opened.
+- Do not share the file between bots.
+
+### Back Up and Restore
+
+A conversation lasts only an hour, so an older backup restores nothing.
+
+```bash
+# Back up while the bot runs (needs the sqlite3 command)
+sqlite3 /etc/bongbot/ai-data/ai.db ".backup '/path/to/backups/ai.db'"
+
+# Restore
+sudo systemctl stop bongbot-ai
+cp /path/to/backups/ai.db /etc/bongbot/ai-data/ai.db
+sudo systemctl start bongbot-ai
+```
 
 ## Use in Your Own Bot
 
@@ -173,7 +198,15 @@ Bots built on `@pookiesoft/bongbot-core` usually have this folder already.
 
 Set those [environment variables](#environment-variables) before anyone uses `/chat`: they are read for each reply. To pass the settings in code instead, use `createGemini({ apiKey, model })` or `createChatGpt({ apiKey, model, url })`.
 
-Build the command once, as each one keeps its own chat history and cooldowns. To set the cooldown or timeout in code, use `chatbot.getData(gemini, { cooldownSeconds: 30, timeoutSeconds: 60 })`.
+Build the command once, as each one keeps its own cooldowns. To set the cooldown or timeout in code, use `chatbot.getData(gemini, { cooldownSeconds: 30, timeoutSeconds: 60 })`.
+
+[Chat history](#chat-history) is saved in `./data/ai.db`, relative to your bot's working directory. Keep that folder on a volume if your bot runs in a container. To change where it goes, set `AI_DATABASE_PATH` before you build the command, or pass a store:
+
+- `{ history: new SqliteChatHistoryStore('/path/to/ai.db') }` uses another file.
+- `{ history: new MemoryChatHistoryStore() }` writes nothing to disk, and forgets everything on restart.
+- Your own object that implements `ChatHistoryStore` can keep it anywhere.
+
+Call `chat.close()` when your bot shuts down, to close the database.
 
 To show [pictures](#pictures), set `AI_IMAGE_SEARCH` before you build the command, or use `chatbot.getData(gemini, { imageSearch: 'tsundere' })`. To generate them, use `{ imageProvider: geminiImages }`, or `createGeminiImages({ apiKey, model })` to set the key in code. You can also pass your own object that implements `ImageProvider`.
 
