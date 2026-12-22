@@ -12,7 +12,7 @@ We are working on the `v1.0` branch to reach v1.0, which will be merged into `ma
 
 - [#2](https://github.com/PookieSoft/BongBot-AI/issues/2) - AI model contract: inject the model, export `gemini` and `chatgpt`
 - [#3](https://github.com/PookieSoft/BongBot-AI/issues/3) - Fix image generation: search BongBot-Booru with a configurable search term
-- [#4](https://github.com/PookieSoft/BongBot-AI/issues/4) - Context injection: let users choose the bot's persona
+- [#4](https://github.com/PookieSoft/BongBot-AI/issues/4) - Let developers set the bot's persona
 - [#5](https://github.com/PookieSoft/BongBot-AI/issues/5) - Chat history: per channel, bounded, and injectable
 - [#6](https://github.com/PookieSoft/BongBot-AI/issues/6) - Add timeouts and friendly errors for AI provider failures
 - [#7](https://github.com/PookieSoft/BongBot-AI/issues/7) - Gemini receives every message twice, and failed replies corrupt chat history

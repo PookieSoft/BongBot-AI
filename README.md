@@ -115,7 +115,7 @@ Set `AI_IMAGE_SEARCH` to one or more [Safebooru tags](https://safebooru.org/inde
 AI_IMAGE_SEARCH=smug cat_ears
 ```
 
-- **Choose tags that suit the bot's personality.** The default one is a tsundere, so `.env.example` uses `tsundere`.
+- **Choose tags that suit the bot's personality.** The standalone bot is a tsundere, so `.env.example` uses `tsundere`.
 - Safebooru needs no account or API key.
 - Without `AI_IMAGE_SEARCH`, the bot warns at startup and replies show a bundled picture. They also do if the search fails, finds nothing, or takes longer than `AI_TIMEOUT_SECONDS`. The reason is logged.
 - The bot stops at startup if the tags are not valid. Use only letters, digits and `_ ( ) . * -`. Start a tag with `-` to exclude it.
@@ -124,7 +124,7 @@ AI_IMAGE_SEARCH=smug cat_ears
 
 ### Generate Pictures with Gemini
 
-Set `AI_IMAGE_PROVIDER=gemini` to have Gemini draw a new picture for each reply, whichever model writes the text. It ignores `AI_IMAGE_SEARCH`, and always draws the same tsundere character with an expression that suits the reply.
+Set `AI_IMAGE_PROVIDER=gemini` to have Gemini draw a new picture for each reply, whichever model writes the text. It ignores `AI_IMAGE_SEARCH`, and draws the same tsundere character each time, unless [your code describes another](#set-the-persona), with an expression that suits the reply.
 
 - **It needs a paid key,** in `GOOGLEAI_API_KEY`. The standalone bot stops at startup without one.
 - **Each reply makes a second request,** which costs money. With a free key, that request fails and replies show a bundled picture.
@@ -213,6 +213,21 @@ Call `chat.close()` when your bot shuts down, to close the database.
 
 To show [pictures](#pictures), set `AI_IMAGE_SEARCH` before you build the command, or use `chatbot.getData(gemini, { imageSearch: 'tsundere' })`. To generate them, use `{ imageProvider: geminiImages }`, or `createGeminiImages({ apiKey, model })` to set the key in code. You can also pass your own object that implements `ImageProvider`.
 
+#### Set the Persona
+
+The bot is a tsundere unless you give it another personality. Only code can change it: users and server admins cannot see or set it.
+
+```ts
+export const chat = chatbot.getData(gemini, {
+    context: 'You are a cheerful pirate. Keep replies short, and answer factual questions correctly.',
+    imageSearch: 'pirate solo upper_body',
+});
+```
+
+- **`context` replaces the whole personality.** The bot adds one instruction of its own, which tells the model that each message starts with its author's name.
+- **Choose pictures to match,** with `imageSearch` as above. For pictures that Gemini draws, describe the character and art style: `{ imageProvider: createGeminiImages({ description: 'A cheerful pirate with a parrot, in watercolour.' }) }`.
+- **Some messages stay tsundere:** those shown when someone chats too soon, or when the model fails.
+
 Then send the command to Discord with the rest of your commands:
 
 ```ts
@@ -298,7 +313,7 @@ const ollama: AiModel = {
 export const chat = chatbot.getData(ollama);
 ```
 
-- `context` is the bot's personality. Send it as the system prompt.
+- `context` is the bot's [personality](#set-the-persona) and how to read the messages. Send it as the system prompt.
 - `history` holds the earlier messages, oldest first. `message` is the new one, and is not in `history`.
 - Each message has a `role` (`user` or `assistant`) and its `content`. User messages start with the author's name, e.g. `Nick: hello`.
 - `signal` is aborted when the bot stops waiting, after 30 seconds by default. Pass it on to cancel the request.
