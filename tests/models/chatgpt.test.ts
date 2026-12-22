@@ -1,12 +1,12 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { http, HttpResponse } from 'msw';
-import config from '@pookiesoft/bongbot-core';
 import { chatgpt, createChatGpt } from '../../src/models/chatgpt.js';
 import { OPENAI_URL, REQUEST, server } from '../mocks/server.js';
 
 describe('chatgpt', () => {
     beforeEach(() => {
-        Object.assign(config.apis.openai, { apikey: 'env_key', model: 'env-model' });
+        vi.stubEnv('OPENAI_API_KEY', 'env_key');
+        vi.stubEnv('OPENAI_MODEL', 'env-model');
     });
 
     it('has a name', () => {
@@ -42,7 +42,7 @@ describe('chatgpt', () => {
     });
 
     it('throws when the API key is missing', async () => {
-        config.apis.openai.apikey = null;
+        vi.stubEnv('OPENAI_API_KEY', undefined);
         await expect(chatgpt.reply(REQUEST)).rejects.toThrow('OpenAI API key not set');
     });
 

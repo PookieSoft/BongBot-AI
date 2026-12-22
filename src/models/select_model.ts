@@ -1,4 +1,4 @@
-import config from '@pookiesoft/bongbot-core';
+import { readConfig, validateConfig } from '../config.js';
 import { chatgpt } from './chatgpt.js';
 import { gemini } from './gemini.js';
 import { generateGeminiImage } from './gemini_image.js';
@@ -12,7 +12,8 @@ const NO_MODEL: AiModel = {
 
 /** the model for the standalone bot, from OPENAI_ACTIVE and GOOGLEAI_ACTIVE */
 export function selectModel(): SelectedModel {
-    const { openai, googleai } = config.apis;
+    validateConfig();
+    const { openai, googleai } = readConfig();
     if (openai.active) return { model: chatgpt };
     if (googleai.active) return { model: gemini, generateImage: generateGeminiImage };
     return { model: NO_MODEL };

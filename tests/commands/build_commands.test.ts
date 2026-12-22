@@ -1,11 +1,11 @@
-import { describe, it, expect } from 'vitest';
-import config from '@pookiesoft/bongbot-core';
+import { vi, describe, it, expect } from 'vitest';
 import type { ExtendedClient } from '@pookiesoft/bongbot-core';
 import buildCommands from '../../src/commands/build_commands.js';
 
 describe('buildCommands', () => {
     it('registers the chat command with the active model and returns its Discord payload', () => {
-        Object.assign(config.apis.openai, { active: true });
+        vi.stubEnv('OPENAI_ACTIVE', 'true');
+        vi.stubEnv('OPENAI_API_KEY', 'openai_key');
         const client = { commands: new Map() } as unknown as ExtendedClient;
 
         const payload = buildCommands(client);

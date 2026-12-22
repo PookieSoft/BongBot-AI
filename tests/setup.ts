@@ -1,4 +1,4 @@
-import { beforeAll, afterEach, afterAll } from 'vitest';
+import { vi, beforeAll, afterEach, afterAll } from 'vitest';
 import { LOGGER } from '@pookiesoft/bongbot-core';
 import { server } from './mocks/server.js';
 
@@ -13,5 +13,8 @@ LOGGER.register(
 );
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
-afterEach(() => server.resetHandlers());
+afterEach(() => {
+    server.resetHandlers();
+    vi.unstubAllEnvs();
+});
 afterAll(() => server.close());
