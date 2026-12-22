@@ -33,6 +33,8 @@ const libBuildOptions = {
     minify: false,
     sourcemap: true,
     keepNames: true,
+    // bundled CommonJS (via @google/genai) calls require(), which ES modules lack
+    banner: { js: 'import { createRequire } from "module"; const require = createRequire(import.meta.url);' },
 };
 
 const buildOptions = isLib ? libBuildOptions : standaloneBuildOptions;

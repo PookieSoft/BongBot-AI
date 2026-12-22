@@ -79,7 +79,7 @@ If replies fail because a model is not found, list the models your key can see, 
 
 ```bash
 # Gemini
-curl -H "x-goog-api-key: $GOOGLEAI_API_KEY" "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000"
+curl -H "x-goog-api-key: $GOOGLEAI_API_KEY" "https://generativelanguage.googleapis.com/v1/models?pageSize=1000"
 
 # OpenAI
 curl -H "Authorization: Bearer $OPENAI_API_KEY" https://api.openai.com/v1/models

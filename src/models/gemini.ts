@@ -1,6 +1,6 @@
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import { GoogleGenAI } from '@google/genai';
 import { readConfig } from '../config.js';
-import type { AiModel } from './types.js';
+import type { AiModel, ChatMessage } from './types.js';
 
 const MAX_OUTPUT_TOKENS = 2000;
 
@@ -13,22 +13,19 @@ export function createGemini({ apiKey, model }: GeminiOptions = {}): AiModel {
             const { googleai } = readConfig();
             const key = apiKey ?? googleai.apiKey;
             if (!key) throw new Error('Google API key not set');
-            const textModel = new GoogleGenerativeAI(key).getGenerativeModel({
+            const { text } = await new GoogleGenAI({ apiKey: key }).models.generateContent({
                 model: model ?? googleai.model,
-                systemInstruction: context,
+                contents: [...history, message].map(toContent),
+                config: { systemInstruction: context, maxOutputTokens: MAX_OUTPUT_TOKENS },
             });
-            const chat = textModel.startChat({
-                history: history.map(({ role, content }) => ({
-                    role: role === 'assistant' ? 'model' : 'user',
-                    parts: [{ text: content }],
-                })),
-                generationConfig: { maxOutputTokens: MAX_OUTPUT_TOKENS },
-            });
-            const text = (await chat.sendMessage(message.content)).response.text();
             if (!text) throw new Error('No response from AI - potentially malicious prompt?');
             return text;
         },
     };
+}
+
+function toContent({ role, content }: ChatMessage) {
+    return { role: role === 'assistant' ? 'model' : 'user', parts: [{ text: content }] };
 }
 
 export interface GeminiOptions {

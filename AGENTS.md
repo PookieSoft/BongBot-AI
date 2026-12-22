@@ -26,7 +26,7 @@ We are working on the `v1.0` branch to reach v1.0, which will be merged into `ma
 
 - Bot: TypeScript, Node 24 (distroless Docker image)
 - Bundler: esbuild
-- Models: OpenAI chat completions (over `Caller`), Google Gemini (`@google/generative-ai`)
+- Models: OpenAI chat completions (over `Caller`), Google Gemini (`@google/genai`)
 - Testing: Vitest (`@vitest/coverage-v8`), MSW
 - Core Library: @pookiesoft/bongbot-core
 
