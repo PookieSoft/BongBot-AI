@@ -1,7 +1,10 @@
 export interface AiModel {
     /** shown in the help command */
     name: string;
-    /** turns the persona and the conversation so far into the bot's reply */
+    /**
+     * turns the persona and the conversation so far into the bot's reply;
+     * throws on failure, ideally an error with the HTTP `status`
+     */
     reply(request: ChatRequest): Promise<string>;
 }
 

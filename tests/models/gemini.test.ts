@@ -42,7 +42,7 @@ describe('gemini', () => {
 
     it('throws when the API call fails', async () => {
         server.use(http.post(modelUrl('env-model'), () => new HttpResponse(null, { status: 503 })));
-        await expect(gemini.reply(REQUEST)).rejects.toThrow('503');
+        await expect(gemini.reply(REQUEST)).rejects.toMatchObject({ status: 503 });
     });
 
     it('throws when Google blocks the prompt', async () => {

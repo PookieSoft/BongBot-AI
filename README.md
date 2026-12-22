@@ -189,12 +189,13 @@ client.on(Events.InteractionCreate, async (interaction) => {
 await client.login(process.env.DISCORD_TOKEN);
 ```
 
-- **`execute` throws when the model fails**, so catch errors as above. Bots started with `@pookiesoft/bongbot-core` already do this.
+- **When the model fails or takes over 30 seconds, `execute` returns a friendly reply** and logs the full error. Users never see the provider's own message.
+- `execute` still throws for other problems, such as `/chat` used outside a server, so catch errors as above. Bots started with `@pookiesoft/bongbot-core` already do this.
 - The cast is only for TypeScript. The command reads just `client.user`, so a plain discord.js `Client` works at runtime.
 
 ### 5. Chat by Mention (Optional)
 
-To let users chat by mentioning the bot, call `executeLegacy(message, client)` from a message handler. It returns a payload and throws on failure, like `execute`.
+To let users chat by mentioning the bot, call `executeLegacy(message, client)` from a message handler. It returns a payload and handles failures like `execute`.
 
 It needs the `GuildMessages` and `MessageContent` intents, and Message Content enabled for your bot in the Discord Developer Portal. See [`src/standalone.ts`](src/standalone.ts) for a complete handler.
 
@@ -217,7 +218,9 @@ const ollama: AiModel = {
                 messages: [{ role: 'system', content: context }, ...history, message],
             }),
         });
-        if (!response.ok) throw new Error(`Ollama failed: ${response.status}`);
+        if (!response.ok) {
+            throw Object.assign(new Error(`Ollama failed: ${response.status}`), { status: response.status });
+        }
         return (await response.json()).message.content;
     },
 };
@@ -229,6 +232,7 @@ export const chat = chatbot.getData(ollama);
 - `history` holds the earlier messages, oldest first. `message` is the new one, and is not in `history`.
 - Each message has a `role` (`user` or `assistant`) and its `content`. User messages start with the author's name, e.g. `Nick: hello`.
 - Return the reply as text, or throw if there is none. A failed reply is not added to the history.
+- Give the error the HTTP `status` if you have it. The bot then tells users whether it is out of quota (402 or 429) or busy (503).
 
 ## Local Development
 

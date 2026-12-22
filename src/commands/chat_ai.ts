@@ -4,6 +4,7 @@ import type { ChatInputCommandInteraction, GuildMember, Message } from 'discord.
 import type { ExtendedClient } from '@pookiesoft/bongbot-core';
 import { MemoryChatHistoryStore } from '../history/memory_chat_history_store.js';
 import type { ChatHistoryStore } from '../history/types.js';
+import { getFailureReply, withTimeout } from '../models/model_failure.js';
 import type { AiModel, ChatMessage } from '../models/types.js';
 
 const IMAGE_NAME = 'tsundere.png';
@@ -67,7 +68,13 @@ export class ChatCommand {
         if (!authorName) throw new Error('No author ID available');
         const message: ChatMessage = { role: 'user', content: `${authorName}: ${input}` };
         const history = await this.history.get(channelId);
-        const text = await this.model.reply({ context: BOT_CONTEXT, history, message });
+        let text: string;
+        try {
+            text = await withTimeout(this.model.reply({ context: BOT_CONTEXT, history, message }));
+        } catch (error) {
+            LOGGER.default.error(error as Error);
+            return await new EMBED_BUILDER().constructEmbedWithRandomFile(getFailureReply(error));
+        }
         await this.history.save(channelId, message, { role: 'assistant', content: text });
         return await this.buildReply(text, client);
     }
@@ -75,7 +82,7 @@ export class ChatCommand {
     private async buildReply(text: string, client: ExtendedClient) {
         if (!this.generateImage) return await new EMBED_BUILDER().constructEmbedWithRandomFile(text);
         try {
-            const image = new AttachmentBuilder(await this.generateImage(text), { name: IMAGE_NAME });
+            const image = new AttachmentBuilder(await withTimeout(this.generateImage(text)), { name: IMAGE_NAME });
             return new EMBED_BUILDER(image)
                 .constructEmbedWithAttachment(`### ${text}`, IMAGE_NAME)
                 .addFooter(FOOTER_TEXT, client.user!.displayAvatarURL())
