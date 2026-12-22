@@ -2,13 +2,13 @@ import { AttachmentBuilder, InteractionContextType, SlashCommandBuilder, cleanCo
 import { EMBED_BUILDER, LOGGER } from '@pookiesoft/bongbot-core';
 import type {
     ChatInputCommandInteraction,
+    Client,
     Guild,
     GuildMember,
     GuildTextBasedChannel,
     Message,
     TextBasedChannel,
 } from 'discord.js';
-import type { ExtendedClient } from '@pookiesoft/bongbot-core';
 import { readConfig } from '../config.js';
 import { Cooldown } from '../helpers/cooldown.js';
 import { MemoryChatHistoryStore } from '../history/memory_chat_history_store.js';
@@ -73,20 +73,20 @@ export class ChatCommand {
         return this.data.toJSON();
     }
 
-    async execute(interaction: ChatInputCommandInteraction, client: ExtendedClient) {
+    async execute(interaction: ChatInputCommandInteraction, client: ChatClient) {
         const member = await fetchMember(interaction.guild, interaction.user.id);
         const input = await nameMentions(interaction.options.getString('input') ?? '', interaction.channel);
         return await this.chat(input, interaction.user.id, member, interaction.channelId, client);
     }
 
-    async executeLegacy(msg: Message, client: ExtendedClient) {
+    async executeLegacy(msg: Message, client: ChatClient) {
         const member = await fetchMember(msg.guild, msg.author.id);
         const withoutBot = msg.content.replace(new RegExp(`<@!?${client.user!.id}>`, 'g'), '');
         const input = (await nameMentions(withoutBot, msg.channel)).trim();
         return await this.chat(input, msg.author.id, member, msg.channelId, client);
     }
 
-    private async chat(input: string, userId: string, member: GuildMember, channelId: string, client: ExtendedClient) {
+    private async chat(input: string, userId: string, member: GuildMember, channelId: string, client: ChatClient) {
         if (!input) throw new Error('No input provided');
         if (!this.cooldown.tryStart(userId)) {
             return await new EMBED_BUILDER().constructEmbedWithRandomFile(COOLDOWN_REPLY);
@@ -104,7 +104,7 @@ export class ChatCommand {
         return await this.buildReply(text, client);
     }
 
-    private async buildReply(text: string, client: ExtendedClient) {
+    private async buildReply(text: string, client: ChatClient) {
         if (!this.generateImage) return await new EMBED_BUILDER().constructEmbedWithRandomFile(text);
         try {
             const image = new AttachmentBuilder(await withTimeout(this.generateImage(text)), { name: IMAGE_NAME });
@@ -144,6 +144,9 @@ function shorten(reply: string) {
     const withoutHalfEmoji = reply.slice(0, MAX_REPLY_LENGTH - 1).replace(/[\uD800-\uDBFF]$/, '');
     return `${withoutHalfEmoji}…`;
 }
+
+/** any discord.js client will do */
+type ChatClient = Pick<Client, 'user'>;
 
 export interface ChatCommandOptions {
     /** defaults to a new in-memory store, so each command has its own conversations */

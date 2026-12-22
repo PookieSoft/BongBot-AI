@@ -12,7 +12,8 @@
     },
     "files": [
         "dist",
-        "!dist/standalone.*"
+        "!dist/standalone.*",
+        "!dist/commands/build_commands.*"
     ],
     "publishConfig": {
         "registry": "https://npm.pkg.github.com"

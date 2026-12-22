@@ -164,6 +164,7 @@ Tests use **Vitest** (not Jest) with MSW for HTTP mocking. Configuration lives i
 
 - Test the command with a fake `AiModel`, and each real model with MSW. Each command has its own chat history, so build a new one per test.
 - `tests/esbuild_config.test.ts` builds the library bundle into `dist/` and imports it under Node.
+- `tests/published_types.test.ts` compiles a small bot against the published types, without bongbot-core. Published types must not import it, because consumers do not have it.
 
 Vitest conventions:
 

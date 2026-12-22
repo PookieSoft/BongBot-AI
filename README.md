@@ -173,19 +173,15 @@ await rest.put(Routes.applicationCommands(process.env.DISCORD_CLIENT_ID!), {
 
 ```ts
 import { Client, Events, GatewayIntentBits } from 'discord.js';
-import type { ChatCommand } from '@pookiesoft/bongbot-ai';
 import { chat } from './chat.js';
 
-type ChatClient = Parameters<ChatCommand['execute']>[1];
-
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
-const chatClient = client as unknown as ChatClient;
 
 client.on(Events.InteractionCreate, async (interaction) => {
     if (!interaction.isChatInputCommand() || interaction.commandName !== 'chat') return;
     await interaction.deferReply();
     try {
-        await interaction.editReply(await chat.execute(interaction, chatClient));
+        await interaction.editReply(await chat.execute(interaction, client));
     } catch (error) {
         console.error(error);
         await interaction.editReply('Something went wrong.');
@@ -199,7 +195,6 @@ await client.login(process.env.DISCORD_TOKEN);
 - **Logs go to the `logs` folder** in your bot's working directory. If there is no such folder, they go to the console.
 - **The logger needs a session ID.** Set one when your bot starts: `process.env.SESSION_ID = crypto.randomUUID()`. Bots started with `@pookiesoft/bongbot-core` already have one.
 - `execute` still throws for other problems, such as `/chat` used in a server the bot has not joined, so catch errors as above. Bots started with `@pookiesoft/bongbot-core` already do this.
-- The cast is only for TypeScript. The command reads just `client.user`, so a plain discord.js `Client` works at runtime.
 
 ### 5. Chat by Mention (Optional)
 
