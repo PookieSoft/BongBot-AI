@@ -63,8 +63,9 @@ Chat works only in servers, not in DMs.
 
 ## Chat History
 
-- Each server has one shared conversation. The bot sees who said what by nickname.
-- It keeps about the last 100 messages, counting its own replies.
+- Each channel or thread has its own conversation, shared by everyone in it. The bot sees who said what by nickname.
+- It keeps the last 100 messages, counting its own replies, up to 20,000 characters in total. The oldest are dropped first.
+- A conversation is forgotten after an hour without a reply from the bot.
 - **History is held in memory and is lost when the bot restarts.**
 
 ## Use in Your Own Bot

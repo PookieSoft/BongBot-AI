@@ -1,5 +1,6 @@
 import type { ChatMessage } from '../models/types.js';
 
+/** the chat command keeps one conversation per channel, with the channel ID as its `conversationId` */
 export interface ChatHistoryStore {
     /** earlier messages of a conversation, oldest first */
     get(conversationId: string): Promise<ChatMessage[]>;
