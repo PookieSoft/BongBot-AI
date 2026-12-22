@@ -6,6 +6,22 @@ A Discord chatbot built in TypeScript, answering through OpenAI or Google Gemini
 
 The code was migrated from BongBot's `src/commands/chat_ai.ts`. Both providers are currently built into the command; the plan is to refactor them into injectable model providers.
 
+## v1.0 Target
+
+We are working on the `v1.0` branch to reach v1.0, which will be merged into `main`. Until the issues below are closed, `v1.0` is the target branch for every pull request: branch from `v1.0` and open pull requests against it, not `main`.
+
+- [#2](https://github.com/PookieSoft/BongBot-AI/issues/2) - AI model contract: inject the model, export `gemini` and `chatgpt`
+- [#3](https://github.com/PookieSoft/BongBot-AI/issues/3) - Fix image generation: search BongBot-Booru with a configurable search term
+- [#4](https://github.com/PookieSoft/BongBot-AI/issues/4) - Context injection: let users choose the bot's persona
+- [#5](https://github.com/PookieSoft/BongBot-AI/issues/5) - Chat history: per channel, bounded, and injectable
+- [#6](https://github.com/PookieSoft/BongBot-AI/issues/6) - Add timeouts and friendly errors for AI provider failures
+- [#7](https://github.com/PookieSoft/BongBot-AI/issues/7) - Gemini receives every message twice, and failed replies corrupt chat history
+- [#8](https://github.com/PookieSoft/BongBot-AI/issues/8) - Move AI config out of bongbot-core and update stale model defaults
+- [#9](https://github.com/PookieSoft/BongBot-AI/issues/9) - Migrate from deprecated `@google/generative-ai` to `@google/genai`
+- [#10](https://github.com/PookieSoft/BongBot-AI/issues/10) - Mentions of other users are stripped from chat messages
+- [#11](https://github.com/PookieSoft/BongBot-AI/issues/11) - Add a per-user chat cooldown to protect the free-tier quota
+- [#12](https://github.com/PookieSoft/BongBot-AI/issues/12) - Store chat history in SQLite so it survives restarts
+
 ## Tech Stack:
 
 - Bot: TypeScript, Node 24 (distroless Docker image)
