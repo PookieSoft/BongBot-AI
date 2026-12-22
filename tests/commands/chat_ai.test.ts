@@ -1,4 +1,5 @@
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { randomUUID } from 'node:crypto';
 import { ChannelType } from 'discord.js';
 import { EMBED_BUILDER, LOGGER } from '@pookiesoft/bongbot-core';
 import type { ExtendedClient } from '@pookiesoft/bongbot-core';
@@ -205,6 +206,63 @@ describe('chat command', () => {
         });
     });
 
+    describe('cooldown', () => {
+        beforeEach(() => vi.useFakeTimers());
+        afterEach(() => vi.useRealTimers());
+
+        it('answers a second message within 10 seconds without calling the model', async () => {
+            const model = createModel();
+            const chat = chatbot.getData(model);
+            await chat.execute(createInteraction({ userId: 'nick' }), FAKE_CLIENT);
+            vi.advanceTimersByTime(9_999);
+
+            const message = createMessage('hello', undefined, 'other_channel', 'nick');
+            expect(await chat.executeLegacy(message, FAKE_CLIENT)).toBe(RANDOM_FILE_PAYLOAD);
+
+            expect(mockRandomFileEmbed).toHaveBeenLastCalledWith('Hmph, give me a second!');
+            expect(model.requests).toHaveLength(1);
+
+            vi.advanceTimersByTime(1);
+            await chat.execute(createInteraction({ userId: 'nick' }), FAKE_CLIENT);
+            expect(model.requests).toHaveLength(2);
+        });
+
+        it('does not hold up other users', async () => {
+            const model = createModel();
+            const chat = chatbot.getData(model);
+            await chat.execute(createInteraction({ userId: 'nick' }), FAKE_CLIENT);
+            await chat.execute(createInteraction({ userId: 'bob' }), FAKE_CLIENT);
+            expect(model.requests).toHaveLength(2);
+        });
+
+        it.each([
+            ['the environment', '60', undefined],
+            ['its option, over the environment', '5', 60],
+        ])('takes its length from %s', async (_source, setting, cooldownSeconds) => {
+            vi.stubEnv('AI_COOLDOWN_SECONDS', setting);
+            const model = createModel();
+            const chat = chatbot.getData(model, { cooldownSeconds });
+            await chat.execute(createInteraction({ userId: 'nick' }), FAKE_CLIENT);
+            vi.advanceTimersByTime(59_999);
+            await chat.execute(createInteraction({ userId: 'nick' }), FAKE_CLIENT);
+            expect(model.requests).toHaveLength(1);
+        });
+
+        it('refuses an invalid length when the command is built', () => {
+            vi.stubEnv('AI_COOLDOWN_SECONDS', 'ten');
+            expect(() => chatbot.getData(createModel())).toThrow('AI_COOLDOWN_SECONDS');
+        });
+
+        it('is not started by a message without text', async () => {
+            const model = createModel();
+            const chat = chatbot.getData(model);
+            const empty = createInteraction({ userId: 'nick', input: null });
+            await expect(chat.execute(empty, FAKE_CLIENT)).rejects.toThrow('No input provided');
+            await chat.execute(createInteraction({ userId: 'nick' }), FAKE_CLIENT);
+            expect(model.requests).toHaveLength(1);
+        });
+    });
+
     describe('when the model fails', () => {
         const logError = vi.spyOn(LOGGER.default, 'error');
 
@@ -318,10 +376,11 @@ function createInteraction({
     channelId = CHANNEL_ID,
     member = { nickname: 'Nick' },
     channel = createChannel(),
+    userId = randomUUID(),
 }: InteractionOptions = {}) {
     return {
         options: { getString: () => input },
-        user: { id: 'user_id' },
+        user: { id: userId },
         guildId,
         channelId,
         channel,
@@ -329,10 +388,15 @@ function createInteraction({
     } as unknown as ChatInputCommandInteraction;
 }
 
-function createMessage(content: string, member: object = { nickname: 'Nick' }, channelId = CHANNEL_ID) {
+function createMessage(
+    content: string,
+    member: object = { nickname: 'Nick' },
+    channelId = CHANNEL_ID,
+    userId: string = randomUUID()
+) {
     return {
         content,
-        author: { id: 'user_id' },
+        author: { id: userId },
         channelId,
         channel: createChannel(),
         guild: { id: SERVER_ID, members: { fetch: async () => member } },
@@ -369,6 +433,7 @@ interface InteractionOptions {
     input?: string | null;
     guildId?: string | null;
     channelId?: string;
+    userId?: string;
     channel?: ReturnType<typeof createChannel> | null;
     member?: object;
 }
