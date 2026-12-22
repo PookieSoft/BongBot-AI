@@ -143,6 +143,20 @@ describe('chat command', () => {
             );
         });
 
+        it('leaves the history unchanged when the API call fails', async () => {
+            await chatbot.execute(createInteraction({ input: 'first' }), FAKE_CLIENT);
+            server.use(http.post(OPENAI_URL, () => new HttpResponse(null, { status: 500 })));
+            await expect(chatbot.execute(createInteraction({ input: 'lost' }), FAKE_CLIENT)).rejects.toThrow();
+
+            const requests = captureOpenAI();
+            await chatbot.execute(createInteraction({ input: 'second' }), FAKE_CLIENT);
+            expect(requests[0].body.messages.slice(1)).toEqual([
+                { role: 'user', content: 'Nick: first' },
+                { role: 'assistant', content: 'openai response' },
+                { role: 'user', content: 'Nick: second' },
+            ]);
+        });
+
         it('takes precedence when Google AI is also active', async () => {
             googleai.active = true;
             const requests = captureOpenAI();
@@ -215,6 +229,23 @@ describe('chat command', () => {
             await expect(chatbot.execute(createInteraction(), FAKE_CLIENT)).rejects.toThrow(
                 'No response from AI - potentially malicious prompt?'
             );
+        });
+
+        it.each([
+            ['the API call fails', () => new HttpResponse(null, { status: 503 })],
+            ['the reply has no text', () => HttpResponse.json(geminiReply([{ text: '' }]))],
+        ])('leaves the history unchanged when %s', async (_reason, respond) => {
+            await chatbot.execute(createInteraction({ input: 'first' }), FAKE_CLIENT);
+            server.use(http.post(GEMINI_TEXT_URL, respond));
+            await expect(chatbot.execute(createInteraction({ input: 'lost' }), FAKE_CLIENT)).rejects.toThrow();
+
+            const bodies = captureGemini(GEMINI_TEXT_URL, [{ text: 'gemini response' }]);
+            await chatbot.execute(createInteraction({ input: 'second' }), FAKE_CLIENT);
+            expect(bodies[0].contents).toEqual([
+                { role: 'user', parts: [{ text: 'Nick: first' }] },
+                { role: 'model', parts: [{ text: 'gemini response' }] },
+                { role: 'user', parts: [{ text: 'Nick: second' }] },
+            ]);
         });
 
         it('throws when the API key is missing', async () => {

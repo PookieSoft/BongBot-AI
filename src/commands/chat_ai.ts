@@ -58,42 +58,39 @@ async function executeAI(
     if (!input) throw new Error('No input provided');
     if (!serverId) throw new Error('No server ID available');
     if (!authorName) throw new Error('No author ID available');
-    if (OPENAI.active) return await getOpenAIResponse(input, authorName, serverId);
-    if (GOOGLEAI.active) return await getGeminiResponse(input, authorName, serverId, client);
+    const message: ChatMessage = { role: 'user', content: `${authorName}: ${input}` };
+    if (OPENAI.active) return await getOpenAIResponse(message, serverId);
+    if (GOOGLEAI.active) return await getGeminiResponse(message, serverId, client);
     return await new EMBED_BUILDER().constructEmbedWithRandomFile(
         'Hmph! Why are you trying to talk to me when no AI service is active?'
     );
 }
 
-async function getOpenAIResponse(message: string, authorName: string, serverId: string) {
-    const history = getHistory(message, authorName, serverId);
+async function getOpenAIResponse(message: ChatMessage, serverId: string) {
     const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${OPENAI.apikey}` };
     const response = await CALLER.post(OPENAI.url, '/v1/chat/completions', headers, {
         model: OPENAI.model,
-        messages: [{ role: 'system', content: BOT_CONTEXT }, ...history],
+        messages: [{ role: 'system', content: BOT_CONTEXT }, ...getHistory(serverId), message],
     });
     const text: string = response.choices[0].message.content;
-    history.push({ role: 'assistant', content: text });
-    CHAT_HISTORY[serverId] = history;
+    saveExchange(serverId, message, text);
     return await new EMBED_BUILDER().constructEmbedWithRandomFile(text);
 }
 
-async function getGeminiResponse(message: string, authorName: string, serverId: string, client: ExtendedClient) {
+async function getGeminiResponse(message: ChatMessage, serverId: string, client: ExtendedClient) {
     if (!GOOGLEAI.apikey) throw new Error('Google API key not set');
     const genAI = new GoogleGenerativeAI(GOOGLEAI.apikey);
     const textModel = genAI.getGenerativeModel({ model: GOOGLEAI.model, systemInstruction: BOT_CONTEXT });
-    const history = getHistory(message, authorName, serverId);
     const chat = textModel.startChat({
-        history: history.slice(0, -1).map(({ role, content }) => ({
+        history: getHistory(serverId).map(({ role, content }) => ({
             role: role === 'assistant' ? 'model' : 'user',
             parts: [{ text: content }],
         })),
         generationConfig: { maxOutputTokens: MAX_OUTPUT_TOKENS },
     });
-    const text = (await chat.sendMessage(history.at(-1)!.content)).response.text();
+    const text = (await chat.sendMessage(message.content)).response.text();
     if (!text) throw new Error('No response from AI - potentially malicious prompt?');
-    history.push({ role: 'assistant', content: text });
-    CHAT_HISTORY[serverId] = history;
+    saveExchange(serverId, message, text);
 
     try {
         return new EMBED_BUILDER(await generateImage(genAI, text))
@@ -115,13 +112,15 @@ async function generateImage(genAI: GoogleGenerativeAI, text: string) {
     return new AttachmentBuilder(Buffer.from(image.data, 'base64'), { name: IMAGE_NAME });
 }
 
-function getHistory(message: string, authorName: string, serverId: string) {
-    const history = CHAT_HISTORY[serverId] ?? [];
-    if (history.length >= MAX_HISTORY_LENGTH) {
-        history.splice(1, 2);
-    }
-    history.push({ role: 'user', content: `${authorName}: ${message}` });
-    return history;
+function getHistory(serverId: string) {
+    return CHAT_HISTORY[serverId] ?? [];
+}
+
+/** saves a message together with its reply, so a failed reply leaves no trace in the history */
+function saveExchange(serverId: string, message: ChatMessage, reply: string) {
+    const history = (CHAT_HISTORY[serverId] ??= []);
+    history.push(message, { role: 'assistant', content: reply });
+    if (history.length >= MAX_HISTORY_LENGTH) history.splice(1, 2);
 }
 
 interface ChatMessage {
