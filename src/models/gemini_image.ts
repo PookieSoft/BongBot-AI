@@ -1,4 +1,4 @@
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import { GoogleGenAI } from '@google/genai';
 import { readConfig } from '../config.js';
 
 const IMAGE_DESCRIPTION =
@@ -7,10 +7,9 @@ const IMAGE_DESCRIPTION =
 /** only runs after a Gemini reply, so the API key is known to be set */
 export async function generateGeminiImage(reply: string) {
     const { apiKey, imageModel } = readConfig().googleai;
-    const generator = new GoogleGenerativeAI(apiKey!).getGenerativeModel({ model: imageModel });
     const prompt = `${IMAGE_DESCRIPTION} The image should reflect an expression accompanying the following text response: ${reply} Do not add the text in the image.`;
-    const { response } = await generator.generateContent(prompt);
-    const image = response.candidates![0].content.parts.find((part) => part.inlineData)?.inlineData;
+    const response = await new GoogleGenAI({ apiKey }).models.generateContent({ model: imageModel, contents: prompt });
+    const image = response.candidates?.[0].content?.parts?.find((part) => part.inlineData)?.inlineData?.data;
     if (!image) throw new Error(`Image generation failed, no image returned. Response: ${JSON.stringify(response)}`);
-    return Buffer.from(image.data, 'base64');
+    return Buffer.from(image, 'base64');
 }
