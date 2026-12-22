@@ -14,6 +14,8 @@ export interface ChatRequest {
     /** earlier messages, oldest first, without the new one */
     history: ChatMessage[];
     message: ChatMessage;
+    /** aborted when the bot gives up waiting; pass it to `fetch` or your SDK to cancel the request */
+    signal?: AbortSignal;
 }
 
 export interface ChatMessage {

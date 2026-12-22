@@ -13,7 +13,7 @@ import { readConfig } from '../config.js';
 import { Cooldown } from '../helpers/cooldown.js';
 import { MemoryChatHistoryStore } from '../history/memory_chat_history_store.js';
 import type { ChatHistoryStore } from '../history/types.js';
-import { getFailureReply, withTimeout } from '../models/model_failure.js';
+import { checkTimeout, getFailureReply, withTimeout } from '../models/model_failure.js';
 import type { AiModel, ChatMessage } from '../models/types.js';
 
 const COOLDOWN_REPLY = 'Hmph, give me a second!';
@@ -45,6 +45,7 @@ export class ChatCommand {
     private readonly history: ChatHistoryStore;
     private readonly generateImage: ChatCommandOptions['generateImage'];
     private readonly cooldown: Cooldown;
+    private readonly timeoutSeconds: number;
 
     constructor(
         model: AiModel,
@@ -52,12 +53,14 @@ export class ChatCommand {
             history = new MemoryChatHistoryStore(),
             generateImage,
             cooldownSeconds = readConfig().cooldownSeconds,
+            timeoutSeconds = readConfig().timeoutSeconds,
         }: ChatCommandOptions = {}
     ) {
         this.model = model;
         this.history = history;
         this.generateImage = generateImage;
         this.cooldown = new Cooldown(cooldownSeconds);
+        this.timeoutSeconds = checkTimeout(timeoutSeconds);
         this.fullDesc = {
             options: [
                 {
@@ -95,7 +98,11 @@ export class ChatCommand {
         const history = await this.history.get(channelId);
         let text: string;
         try {
-            text = shorten(await withTimeout(this.model.reply({ context: BOT_CONTEXT, history, message })));
+            const reply = await withTimeout(
+                (signal) => this.model.reply({ context: BOT_CONTEXT, history, message, signal }),
+                this.timeoutSeconds
+            );
+            text = shorten(reply);
         } catch (error) {
             LOGGER.default.error(error as Error);
             return await new EMBED_BUILDER().constructEmbedWithRandomFile(getFailureReply(error));
@@ -105,9 +112,11 @@ export class ChatCommand {
     }
 
     private async buildReply(text: string, client: ChatClient) {
-        if (!this.generateImage) return await new EMBED_BUILDER().constructEmbedWithRandomFile(text);
+        const { generateImage, timeoutSeconds } = this;
+        if (!generateImage) return await new EMBED_BUILDER().constructEmbedWithRandomFile(text);
         try {
-            const image = new AttachmentBuilder(await withTimeout(this.generateImage(text)), { name: IMAGE_NAME });
+            const picture = await withTimeout(() => generateImage(text), timeoutSeconds);
+            const image = new AttachmentBuilder(picture, { name: IMAGE_NAME });
             return new EMBED_BUILDER(image)
                 .constructEmbedWithAttachment(`${HEADING}${text}`, IMAGE_NAME)
                 .addFooter(FOOTER_TEXT, client.user!.displayAvatarURL())
@@ -155,4 +164,6 @@ export interface ChatCommandOptions {
     generateImage?: (reply: string) => Promise<Buffer>;
     /** how long each user waits between messages; defaults to AI_COOLDOWN_SECONDS, then 10; 0 turns it off */
     cooldownSeconds?: number;
+    /** how long to wait for the model; defaults to AI_TIMEOUT_SECONDS, then 30; at most 900 */
+    timeoutSeconds?: number;
 }

@@ -10,7 +10,7 @@ export const chatgpt = createChatGpt();
 export function createChatGpt({ apiKey, model, url }: ChatGptOptions = {}): AiModel {
     return {
         name: 'ChatGPT',
-        async reply({ context, history, message }) {
+        async reply({ context, history, message, signal }) {
             const { openai } = readConfig();
             const key = apiKey ?? openai.apiKey;
             if (!key) throw new Error('OpenAI API key not set');
@@ -20,7 +20,9 @@ export function createChatGpt({ apiKey, model, url }: ChatGptOptions = {}): AiMo
                 model: model ?? openai.model,
                 messages: [{ role: 'system', content: context }, ...history, message],
             };
-            const response = await CALLER.post(baseUrl, '/v1/chat/completions', headers, body).catch(rethrowWithStatus);
+            const response = await CALLER.post(baseUrl, '/v1/chat/completions', headers, body, signal).catch(
+                rethrowWithStatus
+            );
             const text: string | null = response.choices[0].message.content;
             if (!text) throw new Error('No response from AI');
             return text;
