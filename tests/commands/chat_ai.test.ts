@@ -7,6 +7,7 @@ import type { ChatHistoryStore } from '../../src/history/types.js';
 import type { AiModel, ChatRequest } from '../../src/models/types.js';
 
 const SERVER_ID = 'server_id';
+const CHANNEL_ID = 'channel_id';
 const RANDOM_FILE_PAYLOAD = { embeds: [], files: [] } as any;
 const FAKE_CLIENT = {
     user: { displayAvatarURL: () => 'https://example.com/avatar.png' },
@@ -85,17 +86,28 @@ describe('chat command', () => {
     });
 
     describe('history', () => {
-        it('remembers the conversation for each server separately', async () => {
+        it('remembers the conversation for each channel separately', async () => {
             const model = createModel();
             const chat = chatbot.getData(model);
             await chat.execute(createInteraction({ input: 'first' }), FAKE_CLIENT);
             await chat.execute(createInteraction({ input: 'second' }), FAKE_CLIENT);
-            await chat.execute(createInteraction({ guildId: 'other_server' }), FAKE_CLIENT);
+            await chat.execute(createInteraction({ channelId: 'other_channel' }), FAKE_CLIENT);
 
             expect(model.requests[1].history).toEqual([
                 { role: 'user', content: 'Nick: first' },
                 { role: 'assistant', content: 'reply 1' },
             ]);
+            expect(model.requests[2].history).toEqual([]);
+        });
+
+        it('is shared by slash commands and mentions in the same channel', async () => {
+            const model = createModel();
+            const chat = chatbot.getData(model);
+            await chat.execute(createInteraction({ input: 'first' }), FAKE_CLIENT);
+            await chat.executeLegacy(createMessage('second'), FAKE_CLIENT);
+            await chat.executeLegacy(createMessage('third', undefined, 'other_channel'), FAKE_CLIENT);
+
+            expect(model.requests[1].history).toHaveLength(2);
             expect(model.requests[2].history).toEqual([]);
         });
 
@@ -116,10 +128,10 @@ describe('chat command', () => {
 
             await chatbot.getData(model, { history }).execute(createInteraction(), FAKE_CLIENT);
 
-            expect(history.get).toHaveBeenCalledWith(SERVER_ID);
+            expect(history.get).toHaveBeenCalledWith(CHANNEL_ID);
             expect(model.requests[0].history).toEqual([earlier]);
             expect(history.save).toHaveBeenCalledExactlyOnceWith(
-                SERVER_ID,
+                CHANNEL_ID,
                 { role: 'user', content: 'Nick: hello' },
                 { role: 'assistant', content: 'reply 1' }
             );
@@ -190,20 +202,23 @@ function createModel() {
 function createInteraction({
     input = 'hello',
     guildId = SERVER_ID,
+    channelId = CHANNEL_ID,
     member = { nickname: 'Nick' },
 }: InteractionOptions = {}) {
     return {
         options: { getString: () => input },
         user: { id: 'user_id' },
         guildId,
+        channelId,
         guild: { members: { fetch: async () => member } },
     } as unknown as ChatInputCommandInteraction;
 }
 
-function createMessage(content: string, member: object = { nickname: 'Nick' }) {
+function createMessage(content: string, member: object = { nickname: 'Nick' }, channelId = CHANNEL_ID) {
     return {
         content,
         author: { id: 'user_id' },
+        channelId,
         guild: { id: SERVER_ID, members: { fetch: async () => member } },
     } as unknown as Message;
 }
@@ -211,5 +226,6 @@ function createMessage(content: string, member: object = { nickname: 'Nick' }) {
 interface InteractionOptions {
     input?: string | null;
     guildId?: string | null;
+    channelId?: string;
     member?: object;
 }
