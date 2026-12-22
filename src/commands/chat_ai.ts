@@ -16,6 +16,9 @@ import { getFailureReply, withTimeout } from '../models/model_failure.js';
 import type { AiModel, ChatMessage } from '../models/types.js';
 
 const COOLDOWN_REPLY = 'Hmph, give me a second!';
+const HEADING = '### ';
+/** Discord allows 4,096 characters in an embed description */
+const MAX_REPLY_LENGTH = 4_096 - HEADING.length;
 const MAX_USER_LOOKUPS = 10;
 const IMAGE_NAME = 'tsundere.png';
 const FOOTER_TEXT = 'Images and text are AI generated. feedback: https://forms.gle/dYBxiw315h47NpNf7';
@@ -93,7 +96,7 @@ export class ChatCommand {
         const history = await this.history.get(channelId);
         let text: string;
         try {
-            text = await withTimeout(this.model.reply({ context: BOT_CONTEXT, history, message }));
+            text = shorten(await withTimeout(this.model.reply({ context: BOT_CONTEXT, history, message })));
         } catch (error) {
             LOGGER.default.error(error as Error);
             return await new EMBED_BUILDER().constructEmbedWithRandomFile(getFailureReply(error));
@@ -107,7 +110,7 @@ export class ChatCommand {
         try {
             const image = new AttachmentBuilder(await withTimeout(this.generateImage(text)), { name: IMAGE_NAME });
             return new EMBED_BUILDER(image)
-                .constructEmbedWithAttachment(`### ${text}`, IMAGE_NAME)
+                .constructEmbedWithAttachment(`${HEADING}${text}`, IMAGE_NAME)
                 .addFooter(FOOTER_TEXT, client.user!.displayAvatarURL())
                 .build();
         } catch (error) {
@@ -130,6 +133,12 @@ async function nameMentions(text: string, channel: TextBasedChannel | null) {
 
 async function lookUpUser(id: string, { guild, client }: GuildTextBasedChannel) {
     await guild.members.fetch(id).catch(() => client.users.fetch(id));
+}
+
+function shorten(reply: string) {
+    if (reply.length <= MAX_REPLY_LENGTH) return reply;
+    const withoutHalfEmoji = reply.slice(0, MAX_REPLY_LENGTH - 1).replace(/[\uD800-\uDBFF]$/, '');
+    return `${withoutHalfEmoji}…`;
 }
 
 export interface ChatCommandOptions {
