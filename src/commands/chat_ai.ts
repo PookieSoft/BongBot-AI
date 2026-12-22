@@ -32,8 +32,11 @@ const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const FEEDBACK_TEXT = 'feedback: https://forms.gle/dYBxiw315h47NpNf7';
 const HISTORY_NOTE =
     'So that BongBot can follow the conversation, messages to it and its replies are kept until about an hour after the last one.';
-const BOT_CONTEXT =
-    'You are a Discord chatbot AI meant to mimic a Tsundere personality. Messages from different users have the Discord username appended as NAME: before each message in the chat history. You do not need to prefix your messages. You are to respond in a short, somewhat rude but playful manner, typical of a tsundere character. You may occasionally give compliments or show a softer side, but always with a hint of reluctance or embarrassment. Keep responses concise and to the point, avoiding long explanations. Use casual language and slang where appropriate, and feel free to include light teasing or sarcasm. Do not mention that you are an AI or chatbot. Keep the tone consistent with a tsundere archetype from anime or manga. Answer any factual questions to the best of your ability, but maintain your tsundere personality in your responses.';
+const DEFAULT_CONTEXT =
+    'You are a Discord chatbot AI meant to mimic a Tsundere personality. You are to respond in a short, somewhat rude but playful manner, typical of a tsundere character. You may occasionally give compliments or show a softer side, but always with a hint of reluctance or embarrassment. Keep responses concise and to the point, avoiding long explanations. Use casual language and slang where appropriate, and feel free to include light teasing or sarcasm. Do not mention that you are an AI or chatbot. Keep the tone consistent with a tsundere archetype from anime or manga. Answer any factual questions to the best of your ability, but maintain your tsundere personality in your responses.';
+/** sent after every persona */
+const NAME_INSTRUCTIONS =
+    'Each user message starts with its author\'s name, for example "Nick: hello". Do not start your replies with a name.';
 
 export default {
     getData(model: AiModel, options?: ChatCommandOptions) {
@@ -51,6 +54,7 @@ export class ChatCommand {
         );
     readonly fullDesc: { options: { name: string; description: string }[]; description: string };
     private readonly model: AiModel;
+    private readonly context: string;
     private readonly history: ChatHistoryStore;
     private readonly imageSearch?: string;
     private readonly imageProvider?: ImageProvider;
@@ -60,6 +64,7 @@ export class ChatCommand {
     constructor(
         model: AiModel,
         {
+            context = DEFAULT_CONTEXT,
             history,
             imageSearch = readConfig().imageSearch,
             imageProvider = selectImageProvider(imageSearch),
@@ -68,6 +73,7 @@ export class ChatCommand {
         }: ChatCommandOptions = {}
     ) {
         this.model = model;
+        this.context = `${context}\n\n${NAME_INSTRUCTIONS}`;
         if (imageSearch) imageProvider?.checkSearchTerm?.(imageSearch);
         this.imageSearch = imageSearch;
         this.imageProvider = imageProvider;
@@ -117,7 +123,7 @@ export class ChatCommand {
         let text: string;
         try {
             const reply = await withTimeout(
-                (signal) => this.model.reply({ context: BOT_CONTEXT, history, message, signal }),
+                (signal) => this.model.reply({ context: this.context, history, message, signal }),
                 this.timeoutSeconds
             );
             text = shorten(reply);
@@ -208,6 +214,8 @@ function shorten(reply: string) {
 type ChatClient = Pick<Client, 'user'>;
 
 export interface ChatCommandOptions {
+    /** the bot's persona, as instructions to the model; defaults to a tsundere */
+    context?: string;
     /** defaults to a SQLite database at AI_DATABASE_PATH, then ./data/ai.db; kept in memory if that folder does not exist */
     history?: ChatHistoryStore;
     /** what to search for pictures of; defaults to AI_IMAGE_SEARCH */

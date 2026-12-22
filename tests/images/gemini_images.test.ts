@@ -31,6 +31,21 @@ describe('geminiImages', () => {
         expect(requests[0].apiKey).toBe('own_key');
     });
 
+    it("draws the developer's own character, but still suits the reply and stays square", async () => {
+        const requests = captureGemini(GEMINI_IMAGE_URL);
+        await createGeminiImages({ description: 'A pirate with a parrot.' }).find(REQUEST);
+        await geminiImages.find(REQUEST);
+
+        const [own, standard] = requests.map(({ body }) => body.contents[0].parts[0].text);
+        expect(own).toMatch(/^A pirate with a parrot\./);
+        expect(own).not.toMatch(/tsundere/i);
+        expect(standard).toMatch(/tsundere/i);
+        for (const prompt of [own, standard]) {
+            expect(prompt).toContain('text response: baka!');
+            expect(prompt).toContain('1:1 aspect ratio');
+        }
+    });
+
     it('throws when the API key is missing', async () => {
         vi.stubEnv('GOOGLEAI_API_KEY', undefined);
         await expect(geminiImages.find(REQUEST)).rejects.toThrow('Google API key not set');

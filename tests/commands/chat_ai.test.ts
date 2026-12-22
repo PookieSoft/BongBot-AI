@@ -70,6 +70,21 @@ describe('chat command', () => {
         expect(mockRandomFileEmbed).toHaveBeenCalledWith('reply 1');
     });
 
+    it("replaces the persona with the developer's own, but still explains the names", async () => {
+        const model = createModel();
+        const standard = createModel();
+
+        await chatbot.getData(model, { context: 'You are a pirate.' }).execute(createInteraction(), FAKE_CLIENT);
+        await chatbot.getData(standard).execute(createInteraction(), FAKE_CLIENT);
+
+        const [{ context }] = model.requests;
+        expect(context).toMatch(/^You are a pirate\./);
+        expect(context).not.toMatch(/tsundere/i);
+        for (const sent of [context, standard.requests[0].context]) {
+            expect(sent).toContain("Each user message starts with its author's name");
+        }
+    });
+
     it.each([
         ["removes the bot's mention", `<@${BOT_ID}> hi there`, 'hi there'],
         ["removes the bot's nickname mention", `hi there <@!${BOT_ID}>`, 'hi there'],
