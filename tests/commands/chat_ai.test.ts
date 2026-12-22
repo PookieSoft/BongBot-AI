@@ -5,6 +5,7 @@ import { EMBED_BUILDER, LOGGER } from '@pookiesoft/bongbot-core';
 import type { ChatInputCommandInteraction, Message } from 'discord.js';
 import chatbot, { ChatCommand } from '../../src/commands/chat_ai.js';
 import type { ChatHistoryStore } from '../../src/history/types.js';
+import type { FoundImage, ImageProvider } from '../../src/images/types.js';
 import type { AiModel, ChatRequest } from '../../src/models/types.js';
 
 const SERVER_ID = 'server_id';
@@ -236,10 +237,16 @@ describe('chat command', () => {
         ])('%s, with and without an image', async (_description, reply, expected) => {
             const model = createModel();
             vi.spyOn(model, 'reply').mockResolvedValue(reply);
-            const generateImage = async () => Buffer.from('image');
+            const imageProvider = createImageProvider({
+                data: Buffer.from('picture'),
+                filename: 'found.png',
+                source: { name: 'Safebooru', url: 'https://safebooru.org/1' },
+            });
 
             await chatbot.getData(model).execute(createInteraction(), FAKE_CLIENT);
-            const withImage = await chatbot.getData(model, { generateImage }).execute(createInteraction(), FAKE_CLIENT);
+            const withImage = await chatbot
+                .getData(model, { imageSearch: 'tsundere', imageProvider })
+                .execute(createInteraction(), FAKE_CLIENT);
 
             expect(mockRandomFileEmbed.mock.calls).toEqual([[expected]]);
             expect((withImage as any).embeds[0].toJSON().description).toBe(`### ${expected}`);
@@ -401,69 +408,116 @@ describe('chat command', () => {
             expect(await chatbot.getData(model).execute(createInteraction(), FAKE_CLIENT)).toBe(RANDOM_FILE_PAYLOAD);
             expect(logToConsole).toHaveBeenCalledExactlyOnceWith(expect.any(String), error);
         });
-
-        it('does not generate an image', async () => {
-            const generateImage = vi.fn(async () => Buffer.from('image'));
-            const model = createModel();
-            vi.spyOn(model, 'reply').mockRejectedValue(new Error('model failed'));
-            await chatbot.getData(model, { generateImage }).execute(createInteraction(), FAKE_CLIENT);
-            expect(generateImage).not.toHaveBeenCalled();
-        });
     });
 
-    describe('with an image generator', () => {
-        it('shows the reply with the image and a footer', async () => {
-            const generateImage = vi.fn(async () => Buffer.from('image'));
-            const chat = chatbot.getData(createModel(), { generateImage });
+    describe('pictures', () => {
+        const logError = vi.spyOn(LOGGER.default, 'error');
+        const warn = vi.spyOn(console, 'warn').mockReturnValue();
+        const IMAGE: FoundImage = {
+            data: Buffer.from('picture'),
+            filename: 'found.png',
+            source: { name: 'Safebooru', url: 'https://safebooru.org/1' },
+        };
+
+        it('shows the reply with a picture and its source', async () => {
+            const imageProvider = createImageProvider(IMAGE);
+            const chat = chatbot.getData(createModel(), { imageSearch: 'tsundere', imageProvider });
 
             const { embeds, files } = (await chat.execute(createInteraction(), FAKE_CLIENT)) as any;
 
-            expect(generateImage).toHaveBeenCalledExactlyOnceWith('reply 1');
+            expect(imageProvider.find).toHaveBeenCalledExactlyOnceWith('tsundere');
             expect(embeds[0].toJSON()).toEqual({
+                author: { name: 'Picture from Safebooru', url: 'https://safebooru.org/1' },
                 description: '### reply 1',
-                thumbnail: { url: 'attachment://tsundere.png' },
+                thumbnail: { url: 'attachment://found.png' },
                 footer: {
-                    text: expect.stringContaining('Images and text are AI generated'),
+                    text: expect.stringMatching(/^Text is AI generated/),
                     icon_url: 'https://example.com/avatar.png',
                 },
             });
-            expect(files[0].name).toBe('tsundere.png');
-            expect(files[0].attachment.toString()).toBe('image');
+            expect(files[0].name).toBe('found.png');
+            expect(files[0].attachment.toString()).toBe('picture');
             expect(mockRandomFileEmbed).not.toHaveBeenCalled();
+            expect(warn).not.toHaveBeenCalled();
         });
 
-        it('logs a failure and falls back to a random file', async () => {
-            const logError = vi.spyOn(LOGGER.default, 'error');
-            const error = new Error('no image');
-            const generateImage = vi.fn().mockRejectedValue(error);
-            const chat = chatbot.getData(createModel(), { generateImage });
+        it.each([
+            ['the environment', 'tsundere', undefined],
+            ['its option, over the environment', 'angry', 'tsundere'],
+        ])('takes the search term from %s', async (_source, setting, imageSearch) => {
+            vi.stubEnv('AI_IMAGE_SEARCH', setting);
+            const imageProvider = createImageProvider(IMAGE);
+            const chat = chatbot.getData(createModel(), { imageSearch, imageProvider });
+            await chat.execute(createInteraction(), FAKE_CLIENT);
+            expect(imageProvider.find).toHaveBeenCalledExactlyOnceWith('tsundere');
+        });
+
+        it('warns when it is built without a search term, and shows bundled pictures', async () => {
+            vi.stubEnv('AI_IMAGE_SEARCH', '');
+            const imageProvider = createImageProvider(IMAGE);
+            const chat = chatbot.getData(createModel(), { imageProvider });
+            expect(warn).toHaveBeenCalledExactlyOnceWith(
+                'AI_IMAGE_SEARCH (or imageSearch) is not set, so chat replies will show bundled pictures.'
+            );
 
             expect(await chat.execute(createInteraction(), FAKE_CLIENT)).toBe(RANDOM_FILE_PAYLOAD);
 
-            expect(mockRandomFileEmbed).toHaveBeenCalledWith('reply 1');
-            expect(logError).toHaveBeenCalledWith(error);
+            expect(imageProvider.find).not.toHaveBeenCalled();
+            expect(mockRandomFileEmbed).toHaveBeenCalledExactlyOnceWith('reply 1');
         });
 
-        it('uses the same timeout for the image', async () => {
+        it('searches a booru by default, and refuses a bad search term when it is built', () => {
+            expect(() => chatbot.getData(createModel(), { imageSearch: 'rating:explicit' })).toThrow(
+                'The image search term (AI_IMAGE_SEARCH or imageSearch) must be booru tags'
+            );
+        });
+
+        it('lets other providers use any search term', () => {
+            const imageProvider = createImageProvider(IMAGE);
+            expect(() => chatbot.getData(createModel(), { imageSearch: 'a cat: angry', imageProvider })).not.toThrow();
+        });
+
+        it.each([
+            ['the search fails', async () => Promise.reject(new Error('site is down')), 'site is down'],
+            ['nothing is found', async () => null, 'No picture found for "tsundere"'],
+            [
+                'the picture is too large for Discord',
+                async () => ({ ...IMAGE, data: Buffer.alloc(10 * 1024 * 1024 + 1) }),
+                'The picture is too large for Discord',
+            ],
+        ])('logs it and shows a bundled picture when %s', async (_reason, find, message) => {
+            const chat = chatbot.getData(createModel(), { imageSearch: 'tsundere', imageProvider: { find } });
+
+            expect(await chat.execute(createInteraction(), FAKE_CLIENT)).toBe(RANDOM_FILE_PAYLOAD);
+
+            expect(mockRandomFileEmbed).toHaveBeenCalledExactlyOnceWith('reply 1');
+            expect(logError).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ message }));
+        });
+
+        it('accepts a picture of exactly 10 MiB', async () => {
+            const imageProvider = createImageProvider({ ...IMAGE, data: Buffer.alloc(10 * 1024 * 1024) });
+            const chat = chatbot.getData(createModel(), { imageSearch: 'tsundere', imageProvider });
+            await chat.execute(createInteraction(), FAKE_CLIENT);
+            expect(mockRandomFileEmbed).not.toHaveBeenCalled();
+        });
+
+        it('shows a bundled picture when the search takes longer than the timeout', async () => {
             vi.useFakeTimers();
-            const generateImage = () => new Promise<Buffer>(() => {});
-            const chat = chatbot.getData(createModel(), { generateImage, timeoutSeconds: 5 });
-            void chat.execute(createInteraction(), FAKE_CLIENT);
+            const imageProvider = { find: () => new Promise<null>(() => {}) };
+            const options = { imageSearch: 'tsundere', imageProvider, timeoutSeconds: 5 };
+            void chatbot.getData(createModel(), options).execute(createInteraction(), FAKE_CLIENT);
             await vi.advanceTimersByTimeAsync(5_000);
             vi.useRealTimers();
-
             expect(mockRandomFileEmbed).toHaveBeenCalledExactlyOnceWith('reply 1');
         });
 
-        it('falls back to a random file when the image takes 30 seconds', async () => {
-            vi.useFakeTimers();
-            const generateImage = () => new Promise<Buffer>(() => {});
-
-            void chatbot.getData(createModel(), { generateImage }).execute(createInteraction(), FAKE_CLIENT);
-            await vi.advanceTimersByTimeAsync(TIMEOUT_MS);
-            vi.useRealTimers();
-
-            expect(mockRandomFileEmbed).toHaveBeenCalledExactlyOnceWith('reply 1');
+        it('does not search when the model fails', async () => {
+            const imageProvider = createImageProvider(IMAGE);
+            const model = createModel();
+            vi.spyOn(model, 'reply').mockRejectedValue(new Error('model failed'));
+            const chat = chatbot.getData(model, { imageSearch: 'tsundere', imageProvider });
+            await chat.execute(createInteraction(), FAKE_CLIENT);
+            expect(imageProvider.find).not.toHaveBeenCalled();
         });
     });
 });
@@ -479,6 +533,10 @@ function createModel() {
             return `reply ${requests.length}`;
         },
     } satisfies AiModel & { requests: ChatRequest[] };
+}
+
+function createImageProvider(image: FoundImage) {
+    return { find: vi.fn(async (_searchTerm: string) => image) } satisfies ImageProvider;
 }
 
 function createInteraction({

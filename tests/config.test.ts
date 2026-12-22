@@ -5,7 +5,7 @@ describe('readConfig', () => {
     it('has both providers off, with default models, when nothing is set', () => {
         expect(readConfig({})).toEqual({
             openai: { active: false, model: 'gpt-6-luna', url: 'https://api.openai.com' },
-            googleai: { active: false, model: 'gemini-3.1-flash-lite', imageModel: 'gemini-3.1-flash-image' },
+            googleai: { active: false, model: 'gemini-3.1-flash-lite' },
             cooldownSeconds: 10,
             timeoutSeconds: 30,
         });
@@ -20,14 +20,15 @@ describe('readConfig', () => {
             GOOGLEAI_ACTIVE: 'true',
             GOOGLEAI_API_KEY: 'google_key',
             GOOGLEAI_MODEL: 'google-model',
-            GOOGLEAI_IMAGE_MODEL: 'image-model',
+            AI_IMAGE_SEARCH: 'tsundere',
             AI_COOLDOWN_SECONDS: '0',
             AI_TIMEOUT_SECONDS: '90',
         };
         expect(readConfig(env)).toEqual({
             openai: { active: true, apiKey: 'openai_key', model: 'openai-model', url: 'http://localhost:11434' },
-            googleai: { active: true, apiKey: 'google_key', model: 'google-model', imageModel: 'image-model' },
+            googleai: { active: true, apiKey: 'google_key', model: 'google-model' },
             cooldownSeconds: 0,
+            imageSearch: 'tsundere',
             timeoutSeconds: 90,
         });
     });
@@ -37,10 +38,9 @@ describe('readConfig', () => {
             OPENAI_URL: '',
             OPENAI_MODEL: '',
             GOOGLEAI_MODEL: '',
-            GOOGLEAI_IMAGE_MODEL: '',
         });
         expect(openai).toMatchObject({ model: 'gpt-6-luna', url: 'https://api.openai.com' });
-        expect(googleai).toMatchObject({ model: 'gemini-3.1-flash-lite', imageModel: 'gemini-3.1-flash-image' });
+        expect(googleai).toMatchObject({ model: 'gemini-3.1-flash-lite' });
     });
 });
 

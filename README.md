@@ -8,7 +8,7 @@
 A Discord chatbot with a tsundere personality. It is a microservice in the BongBot ecosystem. Replies come from OpenAI, Google Gemini, or [a model you write yourself](#use-your-own-model).
 
 - Chat with `/chat`, or mention the bot with a message.
-- The standalone bot adds a generated image to each Gemini reply.
+- Replies can show a matching picture from [Safebooru](https://safebooru.org).
 
 ## Run with Docker
 
@@ -40,20 +40,20 @@ Use Docker for local development too.
 
 ## Environment Variables
 
-| Variable               | Required              | Description                                                                  |
-| ---------------------- | --------------------- | ---------------------------------------------------------------------------- |
-| `DISCORD_API_KEY`      | ✅                    | Your Discord bot token                                                       |
-| `DISCORD_CHANNEL_ID`   | ❌                    | Default channel ID for info card on bot launch                               |
-| `OPENAI_ACTIVE`        | ❌                    | `true` or `false`: use OpenAI (default `false`)                              |
-| `OPENAI_API_KEY`       | When OpenAI is active | OpenAI API key                                                               |
-| `OPENAI_MODEL`         | ❌                    | OpenAI model (default `gpt-6-luna`)                                          |
-| `OPENAI_URL`           | ❌                    | API address, without `/v1` (default `https://api.openai.com`)                |
-| `GOOGLEAI_ACTIVE`      | ❌                    | `true` or `false`: use Gemini (default `false`)                              |
-| `GOOGLEAI_API_KEY`     | When Gemini is active | Google AI API key                                                            |
-| `GOOGLEAI_MODEL`       | ❌                    | Gemini text model (default `gemini-3.1-flash-lite`)                          |
-| `GOOGLEAI_IMAGE_MODEL` | ❌                    | Gemini image model (default `gemini-3.1-flash-image`, paid keys only)        |
-| `AI_COOLDOWN_SECONDS`  | ❌                    | Seconds each user waits between messages (default `10`, `0` turns it off)    |
-| `AI_TIMEOUT_SECONDS`   | ❌                    | Seconds to wait for the model before giving up (default `30`, at most `900`) |
+| Variable              | Required              | Description                                                                  |
+| --------------------- | --------------------- | ---------------------------------------------------------------------------- |
+| `DISCORD_API_KEY`     | ✅                    | Your Discord bot token                                                       |
+| `DISCORD_CHANNEL_ID`  | ❌                    | Default channel ID for info card on bot launch                               |
+| `OPENAI_ACTIVE`       | ❌                    | `true` or `false`: use OpenAI (default `false`)                              |
+| `OPENAI_API_KEY`      | When OpenAI is active | OpenAI API key                                                               |
+| `OPENAI_MODEL`        | ❌                    | OpenAI model (default `gpt-6-luna`)                                          |
+| `OPENAI_URL`          | ❌                    | API address, without `/v1` (default `https://api.openai.com`)                |
+| `GOOGLEAI_ACTIVE`     | ❌                    | `true` or `false`: use Gemini (default `false`)                              |
+| `GOOGLEAI_API_KEY`    | When Gemini is active | Google AI API key                                                            |
+| `GOOGLEAI_MODEL`      | ❌                    | Gemini text model (default `gemini-3.1-flash-lite`)                          |
+| `AI_COOLDOWN_SECONDS` | ❌                    | Seconds each user waits between messages (default `10`, `0` turns it off)    |
+| `AI_TIMEOUT_SECONDS`  | ❌                    | Seconds to wait for the model before giving up (default `30`, at most `900`) |
+| `AI_IMAGE_SEARCH`     | ❌                    | What to search for [pictures](#pictures) of, e.g. `tsundere` (no default)    |
 
 - `OPENAI_ACTIVE` and `GOOGLEAI_ACTIVE` choose the standalone bot's model. In your own bot, you choose it in code.
 - OpenAI takes precedence if both providers are active.
@@ -77,7 +77,7 @@ OPENAI_MODEL=llama3.2
 
 ### Check Which Models Your Key Can Use
 
-`gemini-3.1-flash-lite` works with a free Google AI key. Image models need a paid key: without one, Gemini replies show a bundled picture. OpenAI models are paid.
+`gemini-3.1-flash-lite` works with a free Google AI key. OpenAI models are paid.
 
 If replies fail because a model is not found, list the models your key can see, and set `GOOGLEAI_MODEL` or `OPENAI_MODEL` to one of them:
 
@@ -100,6 +100,21 @@ A listed Gemini model may still have no free quota. See [Gemini API pricing](htt
 Chat works only in servers, not in DMs.
 
 Each user can send one message every 10 seconds, across all channels and servers. Sooner than that, the bot asks them to wait and does not call the model, which protects your quota. Change this with `AI_COOLDOWN_SECONDS`.
+
+## Pictures
+
+Set `AI_IMAGE_SEARCH` to one or more [Safebooru tags](https://safebooru.org/index.php?page=tags&s=list), separated by spaces. Each reply then shows a random picture that matches all of them, with a link to its source:
+
+```ini
+AI_IMAGE_SEARCH=smug cat_ears
+```
+
+- **Choose tags that suit the bot's personality.** The default one is a tsundere, so `.env.example` uses `tsundere`.
+- Safebooru needs no account or API key.
+- Without `AI_IMAGE_SEARCH`, the bot warns at startup and replies show a bundled picture. They also do if the search fails, finds nothing, or takes longer than `AI_TIMEOUT_SECONDS`. The reason is logged.
+- The bot stops at startup if the tags are not valid. Use only letters, digits and `_ ( ) . * -`. Start a tag with `-` to exclude it.
+- `ALLOW_AI_IMAGES=true` includes AI-generated pictures, which are left out by default.
+- `IMAGE_PROVIDER=gelbooru` searches Gelbooru, which may require `GELBOORU_API_KEY` and `GELBOORU_USER_ID`. Chat always asks it for safe pictures, even if `GELBOORU_SFW=false`.
 
 ## Chat History
 
@@ -129,7 +144,7 @@ npm install @pookiesoft/bongbot-ai discord.js@14
 
 ### 2. Copy the Response Images
 
-Each reply attaches a random picture from `./dist/responses`, relative to your bot's working directory. **Copy the bundled pictures there, or replies fail:**
+Replies without a [picture from Safebooru](#pictures), and error messages, attach a random one from `./dist/responses`, relative to your bot's working directory. **Copy the bundled pictures there, or those replies fail:**
 
 ```bash
 mkdir -p dist/responses
@@ -149,7 +164,11 @@ Bots built on `@pookiesoft/bongbot-core` usually have this folder already.
 
 Set those [environment variables](#environment-variables) before anyone uses `/chat`: they are read for each reply. To pass the settings in code instead, use `createGemini({ apiKey, model })` or `createChatGpt({ apiKey, model, url })`.
 
-Build the command once, as each one keeps its own chat history and cooldowns. To set the cooldown or timeout in code, use `chatbot.getData(gemini, { cooldownSeconds: 30, timeoutSeconds: 60 })`. Then send it to Discord with the rest of your commands:
+Build the command once, as each one keeps its own chat history and cooldowns. To set the cooldown or timeout in code, use `chatbot.getData(gemini, { cooldownSeconds: 30, timeoutSeconds: 60 })`.
+
+To show [pictures](#pictures), set `AI_IMAGE_SEARCH` before you build the command, or use `chatbot.getData(gemini, { imageSearch: 'tsundere' })`. To find them somewhere else, pass your own `imageProvider`, an object that implements `ImageProvider`.
+
+Then send the command to Discord with the rest of your commands:
 
 ```ts
 // chat.ts

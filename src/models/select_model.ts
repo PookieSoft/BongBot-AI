@@ -1,8 +1,6 @@
 import { readConfig, validateConfig } from '../config.js';
 import { chatgpt } from './chatgpt.js';
 import { gemini } from './gemini.js';
-import { generateGeminiImage } from './gemini_image.js';
-import type { ChatCommandOptions } from '../commands/chat_ai.js';
 import type { AiModel } from './types.js';
 
 const NO_MODEL: AiModel = {
@@ -11,14 +9,10 @@ const NO_MODEL: AiModel = {
 };
 
 /** the model for the standalone bot, from OPENAI_ACTIVE and GOOGLEAI_ACTIVE */
-export function selectModel(): SelectedModel {
+export function selectModel(): AiModel {
     validateConfig();
     const { openai, googleai } = readConfig();
-    if (openai.active) return { model: chatgpt };
-    if (googleai.active) return { model: gemini, generateImage: generateGeminiImage };
-    return { model: NO_MODEL };
-}
-
-export interface SelectedModel extends Pick<ChatCommandOptions, 'generateImage'> {
-    model: AiModel;
+    if (openai.active) return chatgpt;
+    if (googleai.active) return gemini;
+    return NO_MODEL;
 }
