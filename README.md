@@ -5,10 +5,10 @@
 ![License](https://img.shields.io/github/license/PookieSoft/BongBot-AI?v=2)
 ![Node Version](https://img.shields.io/badge/node-%3E%3D24.0.0-brightgreen?logo=node.js)
 
-A Discord chatbot with a tsundere personality. It is a microservice in the BongBot ecosystem. Replies come from OpenAI or Google Gemini.
+A Discord chatbot with a tsundere personality. It is a microservice in the BongBot ecosystem. Replies come from OpenAI, Google Gemini, or [a model you write yourself](#use-your-own-model).
 
 - Chat with `/chat`, or mention the bot with a message.
-- With Gemini, each reply comes with a generated image.
+- The standalone bot adds a generated image to each Gemini reply.
 
 ## Run with Docker
 
@@ -50,6 +50,7 @@ Use Docker for local development too.
 | `GOOGLEAI_MODEL`       | ❌                    | Gemini text model (default `gemini-2.5-flash-lite`)           |
 | `GOOGLEAI_IMAGE_MODEL` | ❌                    | Gemini image model (default `gemini-2.5-flash-image-preview`) |
 
+- `OPENAI_ACTIVE` and `GOOGLEAI_ACTIVE` choose the standalone bot's model. In your own bot, you choose it in code.
 - OpenAI takes precedence if both providers are active.
 - With neither active, the bot replies that no AI service is active.
 
@@ -87,7 +88,7 @@ npm install @pookiesoft/bongbot-ai discord.js@14
 
 ### 2. Copy the Response Images
 
-Replies without a generated image attach a random picture from `./dist/responses`, relative to your bot's working directory. **Copy the bundled pictures there, or those replies fail:**
+Each reply attaches a random picture from `./dist/responses`, relative to your bot's working directory. **Copy the bundled pictures there, or replies fail:**
 
 ```bash
 mkdir -p dist/responses
@@ -96,19 +97,33 @@ cp -r node_modules/@pookiesoft/bongbot-ai/dist/responses/. dist/responses/
 
 Bots built on `@pookiesoft/bongbot-core` usually have this folder already.
 
-### 3. Register the Command with Discord
+### 3. Choose a Model and Register the Command
 
-Set the provider [environment variables](#environment-variables) before your bot starts: they are read when the package is imported.
+`chatbot.getData(model)` builds the command. Pass it one of these models:
 
-The `chatbot` export is a ready-made command. Its `data` is a `SlashCommandBuilder`. Send it to Discord with the rest of your commands:
+| Model     | Reads                                |
+| --------- | ------------------------------------ |
+| `gemini`  | `GOOGLEAI_API_KEY`, `GOOGLEAI_MODEL` |
+| `chatgpt` | `OPENAI_API_KEY`, `OPENAI_MODEL`     |
+
+Set those [environment variables](#environment-variables) before your bot starts: they are read when the package is imported. To pass the settings in code instead, use `createGemini({ apiKey, model })` or `createChatGpt({ apiKey, model })`.
+
+Build the command once, as each one keeps its own chat history. Then send it to Discord with the rest of your commands:
+
+```ts
+// chat.ts
+import { chatbot, gemini } from '@pookiesoft/bongbot-ai';
+
+export const chat = chatbot.getData(gemini);
+```
 
 ```ts
 import { REST, Routes } from 'discord.js';
-import { chatbot } from '@pookiesoft/bongbot-ai';
+import { chat } from './chat.js';
 
 const rest = new REST().setToken(process.env.DISCORD_TOKEN!);
 await rest.put(Routes.applicationCommands(process.env.DISCORD_CLIENT_ID!), {
-    body: [chatbot.data.toJSON() /* ...your other commands */],
+    body: [chat.toJSON() /* ...your other commands */],
 });
 ```
 
@@ -118,9 +133,10 @@ await rest.put(Routes.applicationCommands(process.env.DISCORD_CLIENT_ID!), {
 
 ```ts
 import { Client, Events, GatewayIntentBits } from 'discord.js';
-import { chatbot } from '@pookiesoft/bongbot-ai';
+import type { ChatCommand } from '@pookiesoft/bongbot-ai';
+import { chat } from './chat.js';
 
-type ChatClient = Parameters<typeof chatbot.execute>[1];
+type ChatClient = Parameters<ChatCommand['execute']>[1];
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 const chatClient = client as unknown as ChatClient;
@@ -129,7 +145,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
     if (!interaction.isChatInputCommand() || interaction.commandName !== 'chat') return;
     await interaction.deferReply();
     try {
-        await interaction.editReply(await chatbot.execute(interaction, chatClient));
+        await interaction.editReply(await chat.execute(interaction, chatClient));
     } catch (error) {
         console.error(error);
         await interaction.editReply('Something went wrong.');
@@ -139,7 +155,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
 await client.login(process.env.DISCORD_TOKEN);
 ```
 
-- **`execute` throws when a provider fails**, so catch errors as above. Bots started with `@pookiesoft/bongbot-core` already do this.
+- **`execute` throws when the model fails**, so catch errors as above. Bots started with `@pookiesoft/bongbot-core` already do this.
 - The cast is only for TypeScript. The command reads just `client.user`, so a plain discord.js `Client` works at runtime.
 
 ### 5. Chat by Mention (Optional)
@@ -147,6 +163,38 @@ await client.login(process.env.DISCORD_TOKEN);
 To let users chat by mentioning the bot, call `executeLegacy(message, client)` from a message handler. It returns a payload and throws on failure, like `execute`.
 
 It needs the `GuildMessages` and `MessageContent` intents, and Message Content enabled for your bot in the Discord Developer Portal. See [`src/standalone.ts`](src/standalone.ts) for a complete handler.
+
+### Use Your Own Model
+
+Write an object that implements `AiModel`, and pass it to `getData` like the built-in models:
+
+```ts
+import { chatbot } from '@pookiesoft/bongbot-ai';
+import type { AiModel } from '@pookiesoft/bongbot-ai';
+
+const ollama: AiModel = {
+    name: 'Llama', // shown in the help command
+    async reply({ context, history, message }) {
+        const response = await fetch('http://localhost:11434/api/chat', {
+            method: 'POST',
+            body: JSON.stringify({
+                model: 'llama3.2',
+                stream: false,
+                messages: [{ role: 'system', content: context }, ...history, message],
+            }),
+        });
+        if (!response.ok) throw new Error(`Ollama failed: ${response.status}`);
+        return (await response.json()).message.content;
+    },
+};
+
+export const chat = chatbot.getData(ollama);
+```
+
+- `context` is the bot's personality. Send it as the system prompt.
+- `history` holds the earlier messages, oldest first. `message` is the new one, and is not in `history`.
+- Each message has a `role` (`user` or `assistant`) and its `content`. User messages start with the author's name, e.g. `Nick: hello`.
+- Return the reply as text, or throw if there is none. A failed reply is not added to the history.
 
 ## Local Development
 

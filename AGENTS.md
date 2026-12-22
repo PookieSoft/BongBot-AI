@@ -4,7 +4,7 @@
 
 A Discord chatbot built in TypeScript, answering through OpenAI or Google Gemini. It runs standalone (Node, in Docker) and is also published as a package that composite bots register. Shared infrastructure (start-up, helpers, loggers, config, responses) lives in the `@pookiesoft/bongbot-core` package.
 
-The code was migrated from BongBot's `src/commands/chat_ai.ts`. Both providers are currently built into the command; the plan is to refactor them into injectable model providers.
+The code was migrated from BongBot's `src/commands/chat_ai.ts`. The command takes its model through dependency injection: it depends only on the `AiModel` interface.
 
 ## v1.0 Target
 
@@ -43,7 +43,10 @@ The rules in this file are specific to this project and take precedence over the
     - `index.ts` - Package exports for composite bots
     - `commands/` - Slash commands
         - `build_commands.ts` - Builds the command list passed to bongbot-core
-        - `chat_ai.ts` - The `/chat` command: personality prompt, providers and chat history
+        - `chat_ai.ts` - The `/chat` command: `getData(model, options)` returns a `ChatCommand` with its own model and history
+    - `history/` - `ChatHistoryStore` contract (`types.ts`) and the in-memory store
+    - `models/` - `AiModel` contract (`types.ts`) and the `chatgpt` and `gemini` models
+        - `select_model.ts` - Picks the standalone bot's model from the environment
 - `tests/` - Test files, mirroring the `src/` layout
     - `setup.ts` - MSW lifecycle and a silent logger, so tests never write to `logs/`
     - `mocks/server.ts` - MSW server and default OpenAI and Gemini handlers
@@ -124,7 +127,7 @@ npm run format:check
 1. Calls bongbot-core's `basicStart` with `buildCommands`; core validates config and handles slash commands
 2. On `messageCreate`, sends mentions with text to the chatbot (`executeLegacy`); a mention without text gets a hint
 
-`src/index.ts` is the package entry for composite bots. It exports `chatbot`, the ready-to-register command.
+`src/index.ts` is the package entry for composite bots. It exports `chatbot`, whose `getData(model)` builds the command, the `gemini` and `chatgpt` models, and the types for writing a custom model.
 
 ### Command Structure
 
@@ -142,7 +145,7 @@ Commands are registered in `src/commands/build_commands.ts`. Add new commands to
 
 Tests use **Vitest** (not Jest) with MSW for HTTP mocking. Configuration lives in `vitest.config.ts`. Unhandled HTTP requests fail the test, so no test can reach a real provider.
 
-- Chat history is module-level state, so use a different server ID in each test.
+- Test the command with a fake `AiModel`, and each real model with MSW. Each command has its own chat history, so build a new one per test.
 - `tests/esbuild_config.test.ts` builds the library bundle into `dist/` and imports it under Node.
 
 Vitest conventions:

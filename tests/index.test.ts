@@ -1,9 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import * as indexModule from '../src/index.js';
-import chatbot from '../src/commands/chat_ai.js';
+import chatbot, { ChatCommand } from '../src/commands/chat_ai.js';
+import { chatgpt, createChatGpt } from '../src/models/chatgpt.js';
+import { createGemini, gemini } from '../src/models/gemini.js';
 
 describe('index.ts (composite-bot entry point)', () => {
-    it('exports the ready-to-register chat command', () => {
-        expect((indexModule as any).chatbot).toBe(chatbot);
+    it('exports the chat command and the ready-made models', () => {
+        expect({ ...indexModule }).toEqual({ ChatCommand, chatbot, chatgpt, createChatGpt, createGemini, gemini });
     });
 });
