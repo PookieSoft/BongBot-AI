@@ -43,7 +43,7 @@ The rules in this file are specific to this project and take precedence over the
     - `index.ts` - Package exports for composite bots
     - `commands/` - Slash commands
         - `build_commands.ts` - Builds the command list passed to bongbot-core
-        - `chat_ai.ts` - The `/chat` command: `getData(model, options)` builds it with its own model and history
+        - `chat_ai.ts` - The `/chat` command: `getData(model, options)` returns a `ChatCommand` with its own model and history
     - `history/` - `ChatHistoryStore` contract (`types.ts`) and the in-memory store
     - `models/` - `AiModel` contract (`types.ts`) and the `chatgpt` and `gemini` models
         - `select_model.ts` - Picks the standalone bot's model from the environment

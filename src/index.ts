@@ -1,5 +1,5 @@
-export { default as chatbot } from './commands/chat_ai.js';
-export type { ChatCommand, ChatCommandOptions } from './commands/chat_ai.js';
+export { default as chatbot, ChatCommand } from './commands/chat_ai.js';
+export type { ChatCommandOptions } from './commands/chat_ai.js';
 export type { ChatHistoryStore } from './history/types.js';
 export { chatgpt, createChatGpt } from './models/chatgpt.js';
 export type { ChatGptOptions } from './models/chatgpt.js';

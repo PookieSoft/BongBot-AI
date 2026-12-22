@@ -11,43 +11,29 @@ const FOOTER_TEXT = 'Images and text are AI generated. feedback: https://forms.g
 const BOT_CONTEXT =
     'You are a Discord chatbot AI meant to mimic a Tsundere personality. Messages from different users have the Discord username appended as NAME: before each message in the chat history. You do not need to prefix your messages. You are to respond in a short, somewhat rude but playful manner, typical of a tsundere character. You may occasionally give compliments or show a softer side, but always with a hint of reluctance or embarrassment. Keep responses concise and to the point, avoiding long explanations. Use casual language and slang where appropriate, and feel free to include light teasing or sarcasm. Do not mention that you are an AI or chatbot. Keep the tone consistent with a tsundere archetype from anime or manga. Answer any factual questions to the best of your ability, but maintain your tsundere personality in your responses.';
 
-export default { getData };
+export default {
+    getData(model: AiModel, options?: ChatCommandOptions) {
+        return new ChatCommand(model, options);
+    },
+};
 
-function getData(model: AiModel, { history = new MemoryChatHistoryStore(), generateImage }: ChatCommandOptions = {}) {
-    const data = new SlashCommandBuilder()
+export class ChatCommand {
+    readonly data = new SlashCommandBuilder()
         .setName('chat')
         .setDescription('Talk to BongBot!')
         .addStringOption((option) =>
             option.setName('input').setDescription('Say something to BongBot!').setRequired(true)
         );
+    readonly fullDesc: { options: { name: string; description: string }[]; description: string };
+    private readonly model: AiModel;
+    private readonly history: ChatHistoryStore;
+    private readonly generateImage: ChatCommandOptions['generateImage'];
 
-    async function chat(input: string | null, member: GuildMember, serverId: string | null, client: ExtendedClient) {
-        const authorName = member.nickname ?? member.user.globalName;
-        if (!input) throw new Error('No input provided');
-        if (!serverId) throw new Error('No server ID available');
-        if (!authorName) throw new Error('No author ID available');
-        const message: ChatMessage = { role: 'user', content: `${authorName}: ${input}` };
-        const text = await model.reply({ context: BOT_CONTEXT, history: await history.get(serverId), message });
-        await history.save(serverId, message, { role: 'assistant', content: text });
-        return await buildReply(text, client, generateImage);
-    }
-
-    return {
-        data,
-        toJSON() {
-            return data.toJSON();
-        },
-        async execute(interaction: ChatInputCommandInteraction, client: ExtendedClient) {
-            const input = interaction.options.getString('input');
-            const member = await interaction.guild!.members.fetch(interaction.user.id);
-            return await chat(input, member, interaction.guildId, client);
-        },
-        async executeLegacy(msg: Message, client: ExtendedClient) {
-            const input = msg.content.replace(/<@!?(\d+)>/g, '').trim();
-            const member = await msg.guild!.members.fetch(msg.author.id);
-            return await chat(input, member, msg.guild!.id, client);
-        },
-        fullDesc: {
+    constructor(model: AiModel, { history = new MemoryChatHistoryStore(), generateImage }: ChatCommandOptions = {}) {
+        this.model = model;
+        this.history = history;
+        this.generateImage = generateImage;
+        this.fullDesc = {
             options: [
                 {
                     name: 'input',
@@ -55,21 +41,49 @@ function getData(model: AiModel, { history = new MemoryChatHistoryStore(), gener
                 },
             ],
             description: `Talk to BongBot! Replies come from ${model.name}.`,
-        },
-    };
-}
+        };
+    }
 
-async function buildReply(text: string, client: ExtendedClient, generateImage: ChatCommandOptions['generateImage']) {
-    if (!generateImage) return await new EMBED_BUILDER().constructEmbedWithRandomFile(text);
-    try {
-        const image = new AttachmentBuilder(await generateImage(text), { name: IMAGE_NAME });
-        return new EMBED_BUILDER(image)
-            .constructEmbedWithAttachment(`### ${text}`, IMAGE_NAME)
-            .addFooter(FOOTER_TEXT, client.user!.displayAvatarURL())
-            .build();
-    } catch (error) {
-        LOGGER.default.error(error as Error);
-        return await new EMBED_BUILDER().constructEmbedWithRandomFile(text);
+    toJSON() {
+        return this.data.toJSON();
+    }
+
+    async execute(interaction: ChatInputCommandInteraction, client: ExtendedClient) {
+        const input = interaction.options.getString('input');
+        const member = await interaction.guild!.members.fetch(interaction.user.id);
+        return await this.chat(input, member, interaction.guildId, client);
+    }
+
+    async executeLegacy(msg: Message, client: ExtendedClient) {
+        const input = msg.content.replace(/<@!?(\d+)>/g, '').trim();
+        const member = await msg.guild!.members.fetch(msg.author.id);
+        return await this.chat(input, member, msg.guild!.id, client);
+    }
+
+    private async chat(input: string | null, member: GuildMember, serverId: string | null, client: ExtendedClient) {
+        const authorName = member.nickname ?? member.user.globalName;
+        if (!input) throw new Error('No input provided');
+        if (!serverId) throw new Error('No server ID available');
+        if (!authorName) throw new Error('No author ID available');
+        const message: ChatMessage = { role: 'user', content: `${authorName}: ${input}` };
+        const history = await this.history.get(serverId);
+        const text = await this.model.reply({ context: BOT_CONTEXT, history, message });
+        await this.history.save(serverId, message, { role: 'assistant', content: text });
+        return await this.buildReply(text, client);
+    }
+
+    private async buildReply(text: string, client: ExtendedClient) {
+        if (!this.generateImage) return await new EMBED_BUILDER().constructEmbedWithRandomFile(text);
+        try {
+            const image = new AttachmentBuilder(await this.generateImage(text), { name: IMAGE_NAME });
+            return new EMBED_BUILDER(image)
+                .constructEmbedWithAttachment(`### ${text}`, IMAGE_NAME)
+                .addFooter(FOOTER_TEXT, client.user!.displayAvatarURL())
+                .build();
+        } catch (error) {
+            LOGGER.default.error(error as Error);
+            return await new EMBED_BUILDER().constructEmbedWithRandomFile(text);
+        }
     }
 }
 
@@ -79,5 +93,3 @@ export interface ChatCommandOptions {
     /** draws a picture to go with a reply; without it, replies show a bundled one */
     generateImage?: (reply: string) => Promise<Buffer>;
 }
-
-export type ChatCommand = ReturnType<typeof getData>;

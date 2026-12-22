@@ -2,7 +2,7 @@ import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { EMBED_BUILDER, LOGGER } from '@pookiesoft/bongbot-core';
 import type { ExtendedClient } from '@pookiesoft/bongbot-core';
 import type { ChatInputCommandInteraction, Message } from 'discord.js';
-import chatbot from '../../src/commands/chat_ai.js';
+import chatbot, { ChatCommand } from '../../src/commands/chat_ai.js';
 import type { ChatHistoryStore } from '../../src/history/types.js';
 import type { AiModel, ChatRequest } from '../../src/models/types.js';
 
@@ -22,6 +22,7 @@ describe('chat command', () => {
 
     it('is registered as /chat with a required input option', () => {
         const chat = chatbot.getData(createModel());
+        expect(chat).toBeInstanceOf(ChatCommand);
         expect(chat.data.name).toBe('chat');
         expect(chat.toJSON()).toEqual(chat.data.toJSON());
         expect(chat.toJSON().options).toEqual([expect.objectContaining({ name: 'input', required: true })]);
