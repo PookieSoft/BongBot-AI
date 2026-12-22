@@ -50,6 +50,25 @@ describe('MemoryChatHistoryStore', () => {
         expect(messages.slice(0, 2)).toEqual(['message 2', 'reply 2']);
         expect(messages.at(-1)).toBe('reply 51');
     });
+
+    it('drops as many of the oldest exchanges as needed to stay within 20,000 characters', async () => {
+        const store = new MemoryChatHistoryStore();
+        await saveExchange(store, 'chat', 1);
+        await saveExchange(store, 'chat', 2);
+        await store.save('chat', { role: 'user', content: 'm'.repeat(12_000) }, { role: 'assistant', content: 'r' });
+        expect(await contents(store, 'chat')).toHaveLength(6);
+
+        const [message, reply] = ['M'.repeat(10_000), 'R'.repeat(10_000)];
+        await store.save('chat', { role: 'user', content: message }, { role: 'assistant', content: reply });
+
+        expect(await contents(store, 'chat')).toEqual([message, reply]);
+    });
+
+    it('does not keep an exchange that is too long by itself', async () => {
+        const store = new MemoryChatHistoryStore();
+        await store.save('chat', { role: 'user', content: 'm'.repeat(20_000) }, { role: 'assistant', content: 'r' });
+        expect(await contents(store, 'chat')).toEqual([]);
+    });
 });
 
 function saveExchange(store: MemoryChatHistoryStore, conversationId: string, number: number) {
