@@ -95,7 +95,10 @@ export class ChatCommand {
         const history = await this.history.get(channelId);
         let text: string;
         try {
-            text = shorten(await withTimeout(this.model.reply({ context: BOT_CONTEXT, history, message })));
+            const reply = await withTimeout((signal) =>
+                this.model.reply({ context: BOT_CONTEXT, history, message, signal })
+            );
+            text = shorten(reply);
         } catch (error) {
             LOGGER.default.error(error as Error);
             return await new EMBED_BUILDER().constructEmbedWithRandomFile(getFailureReply(error));
@@ -105,9 +108,10 @@ export class ChatCommand {
     }
 
     private async buildReply(text: string, client: ChatClient) {
-        if (!this.generateImage) return await new EMBED_BUILDER().constructEmbedWithRandomFile(text);
+        const { generateImage } = this;
+        if (!generateImage) return await new EMBED_BUILDER().constructEmbedWithRandomFile(text);
         try {
-            const image = new AttachmentBuilder(await withTimeout(this.generateImage(text)), { name: IMAGE_NAME });
+            const image = new AttachmentBuilder(await withTimeout(() => generateImage(text)), { name: IMAGE_NAME });
             return new EMBED_BUILDER(image)
                 .constructEmbedWithAttachment(`${HEADING}${text}`, IMAGE_NAME)
                 .addFooter(FOOTER_TEXT, client.user!.displayAvatarURL())

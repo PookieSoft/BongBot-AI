@@ -57,6 +57,7 @@ describe('chat command', () => {
                 context: expect.stringContaining('Tsundere'),
                 history: [],
                 message: { role: 'user', content: 'Nick: hello' },
+                signal: expect.any(AbortSignal),
             },
         ]);
         expect(mockRandomFileEmbed).toHaveBeenCalledWith('reply 1');
@@ -334,10 +335,10 @@ describe('chat command', () => {
             expect(logError.mock.calls).toEqual([[error], [error]]);
         });
 
-        it('gives up on a model that takes 30 seconds, and logs it', async () => {
+        it('gives up on a model that takes 30 seconds, cancels its request, and logs it', async () => {
             vi.useFakeTimers();
             const model = createModel();
-            vi.spyOn(model, 'reply').mockReturnValue(new Promise(() => {}));
+            const reply = vi.spyOn(model, 'reply').mockReturnValue(new Promise(() => {}));
 
             void chatbot.getData(model).execute(createInteraction(), FAKE_CLIENT);
             await vi.advanceTimersByTimeAsync(TIMEOUT_MS);
@@ -348,6 +349,7 @@ describe('chat command', () => {
             expect(logError).toHaveBeenCalledExactlyOnceWith(
                 expect.objectContaining({ message: 'No reply within 30 seconds' })
             );
+            expect(reply.mock.calls[0][0].signal!.aborted).toBe(true);
         });
 
         it('still replies when the logger cannot start, e.g. without a logs folder', async () => {

@@ -1,5 +1,5 @@
 import { vi, describe, it, expect, beforeEach } from 'vitest';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { createGemini, gemini } from '../../src/models/gemini.js';
 import { GEMINI_TEXT_URL, REQUEST, geminiReply, server } from '../mocks/server.js';
 
@@ -44,6 +44,15 @@ describe('gemini', () => {
         server.use(http.post(modelUrl('env-model'), () => new HttpResponse(null, { status: 503 })));
         await expect(gemini.reply(REQUEST)).rejects.toMatchObject({ status: 503 });
     });
+
+    it('stops waiting when the request is cancelled', async () => {
+        server.use(
+            http.post(modelUrl('env-model'), async () => {
+                await delay('infinite');
+            })
+        );
+        await expect(gemini.reply({ ...REQUEST, signal: AbortSignal.timeout(20) })).rejects.toThrow(/abort/i);
+    }, 1_000);
 
     it('throws when Google blocks the prompt', async () => {
         const blocked = { promptFeedback: { blockReason: 'PROHIBITED_CONTENT' } };

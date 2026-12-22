@@ -8,12 +8,19 @@ const STATUS_TO_REPLY: Record<number, string> = {
 const TIMEOUT_REPLY = 'Ugh, I was thinking too hard... Ask me again.';
 const DEFAULT_REPLY = "S-something went wrong, and it's not my fault! Try again later.";
 
-export async function withTimeout<T>(call: Promise<T>): Promise<T> {
+/** also stops waiting for calls that ignore the signal */
+export async function withTimeout<T>(call: (signal: AbortSignal) => Promise<T>): Promise<T> {
+    const controller = new AbortController();
+    const result = call(controller.signal);
     let timer: NodeJS.Timeout;
     const timeout = new Promise<never>((_resolve, reject) => {
-        timer = setTimeout(() => reject(new ModelTimeoutError()), TIMEOUT_MS);
+        timer = setTimeout(() => {
+            const error = new ModelTimeoutError();
+            reject(error);
+            controller.abort(error);
+        }, TIMEOUT_MS);
     });
-    return await Promise.race([call, timeout]).finally(() => clearTimeout(timer));
+    return await Promise.race([result, timeout]).finally(() => clearTimeout(timer));
 }
 
 /** what to tell the user; never includes the provider's own message, which can expose billing details */

@@ -9,7 +9,7 @@ describe('withTimeout', () => {
 
     it('returns the result of a call that finishes in time', async () => {
         const call = new Promise((resolve) => setTimeout(() => resolve('done'), TIMEOUT_MS - 1));
-        const result = withTimeout(call);
+        const result = withTimeout(() => call);
         await vi.advanceTimersByTimeAsync(TIMEOUT_MS - 1);
         expect(await result).toBe('done');
         expect(vi.getTimerCount()).toBe(0);
@@ -17,14 +17,41 @@ describe('withTimeout', () => {
 
     it('passes on the error of a call that fails in time', async () => {
         const error = new Error('broken');
-        await expect(withTimeout(Promise.reject(error))).rejects.toBe(error);
+        await expect(withTimeout(() => Promise.reject(error))).rejects.toBe(error);
+        expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('leaves no timer behind when a call throws straight away', async () => {
+        const error = new Error('broken');
+        const call = () => {
+            throw error;
+        };
+        await expect(withTimeout(call)).rejects.toBe(error);
         expect(vi.getTimerCount()).toBe(0);
     });
 
     it('fails a call that takes 30 seconds', async () => {
-        const outcome = Promise.race([withTimeout(new Promise(() => {})).catch(String), waitFor(TIMEOUT_MS + 1)]);
+        const outcome = Promise.race([withTimeout(() => new Promise(() => {})).catch(String), waitFor(TIMEOUT_MS + 1)]);
         await vi.advanceTimersByTimeAsync(TIMEOUT_MS + 1);
         expect(await outcome).toContain('No reply within 30 seconds');
+    });
+
+    it('cancels a call that takes 30 seconds, and not before', async () => {
+        const { signal, error } = startCall();
+        await vi.advanceTimersByTimeAsync(TIMEOUT_MS - 1);
+        expect(signal.aborted).toBe(false);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(signal.aborted).toBe(true);
+        expect(signal.reason).toBe(await error);
+    });
+
+    it('does not cancel a call that finished in time', async () => {
+        let signal: AbortSignal | undefined;
+        await withTimeout(async (given) => {
+            signal = given;
+        });
+        await vi.advanceTimersByTimeAsync(TIMEOUT_MS);
+        expect(signal!.aborted).toBe(false);
     });
 });
 
@@ -39,7 +66,7 @@ describe('getFailureReply', () => {
 
     it('answers a timeout in character', async () => {
         vi.useFakeTimers();
-        const error = withTimeout(new Promise(() => {})).catch((error) => error);
+        const error = withTimeout(() => new Promise(() => {})).catch((error) => error);
         const outcome = Promise.race([error, waitFor(TIMEOUT_MS + 1)]);
         await vi.advanceTimersByTimeAsync(TIMEOUT_MS + 1);
         vi.useRealTimers();
@@ -55,6 +82,15 @@ describe('getFailureReply', () => {
         expect(getFailureReply(error)).toBe("S-something went wrong, and it's not my fault! Try again later.");
     });
 });
+
+function startCall() {
+    let signal: AbortSignal;
+    const error = withTimeout((given) => {
+        signal = given;
+        return new Promise(() => {});
+    }).catch((error) => error);
+    return { signal: signal!, error };
+}
 
 function waitFor(ms: number) {
     return new Promise((resolve) => setTimeout(() => resolve('still waiting'), ms));

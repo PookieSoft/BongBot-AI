@@ -192,6 +192,7 @@ await client.login(process.env.DISCORD_TOKEN);
 ```
 
 - **When the model fails or takes over 30 seconds, `execute` returns a friendly reply** and logs the full error. Users never see the provider's own message.
+- **A request that takes over 30 seconds is cancelled,** but it can still count towards your quota. Google says it charges for cancelled requests.
 - **Logs go to the `logs` folder** in your bot's working directory. If there is no such folder, they go to the console.
 - **The logger needs a session ID.** Set one when your bot starts: `process.env.SESSION_ID = crypto.randomUUID()`. Bots started with `@pookiesoft/bongbot-core` already have one.
 - `execute` still throws for other problems, such as `/chat` used in a server the bot has not joined, so catch errors as above. Bots started with `@pookiesoft/bongbot-core` already do this.
@@ -212,9 +213,10 @@ import type { AiModel } from '@pookiesoft/bongbot-ai';
 
 const ollama: AiModel = {
     name: 'Llama', // shown in the help command
-    async reply({ context, history, message }) {
+    async reply({ context, history, message, signal }) {
         const response = await fetch('http://localhost:11434/api/chat', {
             method: 'POST',
+            signal,
             body: JSON.stringify({
                 model: 'llama3.2',
                 stream: false,
@@ -234,6 +236,7 @@ export const chat = chatbot.getData(ollama);
 - `context` is the bot's personality. Send it as the system prompt.
 - `history` holds the earlier messages, oldest first. `message` is the new one, and is not in `history`.
 - Each message has a `role` (`user` or `assistant`) and its `content`. User messages start with the author's name, e.g. `Nick: hello`.
+- `signal` is aborted after 30 seconds, when the bot stops waiting. Pass it on to cancel the request.
 - Return the reply as text, or throw if there is none. A failed reply is not added to the history.
 - Give the error the HTTP `status` if you have it. The bot then tells users whether it is out of quota (402 or 429) or busy (503).
 

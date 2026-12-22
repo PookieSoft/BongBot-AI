@@ -1,5 +1,5 @@
 import { vi, describe, it, expect, beforeEach } from 'vitest';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { chatgpt, createChatGpt } from '../../src/models/chatgpt.js';
 import { OPENAI_URL, REQUEST, server } from '../mocks/server.js';
 
@@ -77,6 +77,16 @@ describe('chatgpt', () => {
         expect(error).toBeInstanceOf(TypeError);
         expect(error).not.toHaveProperty('status');
     });
+
+    it('stops waiting when the request is cancelled', async () => {
+        server.use(
+            http.post(OPENAI_URL, async () => {
+                await delay('infinite');
+            })
+        );
+        const reply = chatgpt.reply({ ...REQUEST, signal: AbortSignal.timeout(20) });
+        await expect(reply).rejects.toMatchObject({ name: 'TimeoutError' });
+    }, 1_000);
 
     it('throws when the reply has no text', async () => {
         server.use(http.post(OPENAI_URL, () => HttpResponse.json({ choices: [{ message: { content: null } }] })));
