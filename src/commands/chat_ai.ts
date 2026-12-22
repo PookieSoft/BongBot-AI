@@ -116,7 +116,6 @@ function getHistory(serverId: string) {
     return CHAT_HISTORY[serverId] ?? [];
 }
 
-/** saves a message together with its reply, so a failed reply leaves no trace in the history */
 function saveExchange(serverId: string, message: ChatMessage, reply: string) {
     const history = (CHAT_HISTORY[serverId] ??= []);
     history.push(message, { role: 'assistant', content: reply });
