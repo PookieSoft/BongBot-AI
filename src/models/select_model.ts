@@ -2,6 +2,7 @@ import config from '@pookiesoft/bongbot-core';
 import { chatgpt } from './chatgpt.js';
 import { gemini } from './gemini.js';
 import { generateGeminiImage } from './gemini_image.js';
+import type { ChatCommandOptions } from '../commands/chat_ai.js';
 import type { AiModel } from './types.js';
 
 const NO_MODEL: AiModel = {
@@ -17,7 +18,6 @@ export function selectModel(): SelectedModel {
     return { model: NO_MODEL };
 }
 
-export interface SelectedModel {
+export interface SelectedModel extends Pick<ChatCommandOptions, 'generateImage'> {
     model: AiModel;
-    generateImage?: (reply: string) => Promise<Buffer>;
 }

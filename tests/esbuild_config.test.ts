@@ -16,7 +16,7 @@ describe('esbuild.config.mjs (library bundle)', () => {
         execFileSync(process.execPath, ['esbuild.config.mjs', '--lib'], { cwd: REPO_ROOT, stdio: 'pipe' });
         writeFileSync(
             IMPORT_SCRIPT_PATH,
-            `const { chatbot } = await import(${JSON.stringify(BUNDLE_URL)}); console.log(chatbot.data.name);`
+            `const { chatbot, gemini } = await import(${JSON.stringify(BUNDLE_URL)}); console.log(chatbot.getData(gemini).toJSON().name);`
         );
     }, BUILD_TIMEOUT_MS);
 
