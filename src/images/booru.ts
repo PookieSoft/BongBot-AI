@@ -15,7 +15,7 @@ export function createBooru(env: NodeJS.ProcessEnv = process.env): ImageProvider
             const post = await booru.search(searchTerm!);
             if (!post) return null;
             const { data, filename } = await downloader.download(post.imageUrl, booru.site);
-            return { data, filename, source: { name: booru.site.name, url: post.postUrl } };
+            return { data, filename, sourceUrl: post.postUrl };
         },
         checkSearchTerm(searchTerm) {
             const tags = searchTerm.trim().split(/\s+/);

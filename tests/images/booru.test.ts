@@ -16,10 +16,7 @@ describe('createBooru', () => {
         expect(searches).toEqual(['smug cat_ears -ai-generated']);
         expect(image!.data.toString()).toBe('picture');
         expect(image!.filename).toBe('safebooru-image.png');
-        expect(image!.source).toEqual({
-            name: 'Safebooru',
-            url: 'https://safebooru.org/index.php?page=post&s=view&id=1',
-        });
+        expect(image!.sourceUrl).toBe('https://safebooru.org/index.php?page=post&s=view&id=1');
     });
 
     it('returns nothing when no picture matches', async () => {
@@ -51,7 +48,7 @@ describe('createBooru', () => {
             createRequest('tsundere')
         );
         expect(searches).toEqual(['tsundere rating:general']);
-        expect(image!.source!.name).toBe('Gelbooru');
+        expect(image!.sourceUrl).toContain('gelbooru.com');
     });
 
     it('stays safe for work when the bot allows explicit pictures elsewhere', async () => {

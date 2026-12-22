@@ -281,7 +281,6 @@ describe('chat command', () => {
             const imageProvider = createImageProvider({
                 data: Buffer.from('picture'),
                 filename: 'found.png',
-                source: { name: 'Safebooru', url: 'https://safebooru.org/1' },
             });
 
             await chatbot.getData(model).execute(createInteraction(), FAKE_CLIENT);
@@ -457,7 +456,7 @@ describe('chat command', () => {
         const IMAGE: FoundImage = {
             data: Buffer.from('picture'),
             filename: 'found.png',
-            source: { name: 'Safebooru', url: 'https://safebooru.org/1' },
+            sourceUrl: 'https://safebooru.org/1',
         };
 
         it('shows the reply with a picture and its source', async () => {
@@ -472,8 +471,7 @@ describe('chat command', () => {
                 signal: expect.any(AbortSignal),
             });
             expect(embeds[0].toJSON()).toEqual({
-                author: { name: 'Picture from Safebooru', url: 'https://safebooru.org/1' },
-                description: '### reply 1',
+                description: '### reply 1\n-# [source](https://safebooru.org/1)',
                 thumbnail: { url: 'attachment://found.png' },
                 footer: {
                     text: expect.stringMatching(/^Text is AI generated/),
@@ -511,6 +509,20 @@ describe('chat command', () => {
             expect(mockRandomFileEmbed).toHaveBeenCalledExactlyOnceWith('reply 1');
         });
 
+        it('shortens a long reply to make room for the source, but remembers all of it', async () => {
+            const model = createModel();
+            const reply = vi.spyOn(model, 'reply').mockResolvedValue('a'.repeat(4_092));
+            const chat = chatbot.getData(model, { imageProvider: createImageProvider(IMAGE), cooldownSeconds: 0 });
+
+            const { embeds } = (await chat.execute(createInteraction(), FAKE_CLIENT)) as any;
+            await chat.execute(createInteraction(), FAKE_CLIENT);
+
+            const { description } = embeds[0].toJSON();
+            expect(description).toHaveLength(4_096);
+            expect(description).toMatch(/^### a+…\n-# \[source\]\(https:\/\/safebooru\.org\/1\)$/);
+            expect(reply.mock.calls[1][0].history[1].content).toBe('a'.repeat(4_092));
+        });
+
         it('does not need a search term when it is given a provider', async () => {
             const imageProvider = createImageProvider(IMAGE);
             await chatbot.getData(createModel(), { imageProvider }).execute(createInteraction(), FAKE_CLIENT);
@@ -539,7 +551,7 @@ describe('chat command', () => {
 
             expect(files[0].attachment.toString()).toBe('picture');
             expect(embeds[0].toJSON().footer.text).toMatch(/^Images and text are AI generated/);
-            expect(embeds[0].toJSON()).not.toHaveProperty('author');
+            expect(embeds[0].toJSON().description).toBe('### reply 1');
             expect(warn).not.toHaveBeenCalled();
         });
 

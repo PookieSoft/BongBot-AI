@@ -18,8 +18,8 @@ export interface FoundImage {
     data: Buffer;
     /** with its extension, e.g. `picture.png` */
     filename: string;
-    /** credited in the reply */
-    source?: { name: string; url: string };
+    /** page to credit; the reply links to it */
+    sourceUrl?: string;
     /** says in the reply that the picture is AI generated */
     aiGenerated?: boolean;
 }
