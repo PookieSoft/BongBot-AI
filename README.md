@@ -198,7 +198,7 @@ await client.login(process.env.DISCORD_TOKEN);
 - **When the model fails or takes over 30 seconds, `execute` returns a friendly reply** and logs the full error. Users never see the provider's own message.
 - **Logs go to the `logs` folder** in your bot's working directory. If there is no such folder, they go to the console.
 - **The logger needs a session ID.** Set one when your bot starts: `process.env.SESSION_ID = crypto.randomUUID()`. Bots started with `@pookiesoft/bongbot-core` already have one.
-- `execute` still throws for other problems, such as `/chat` used outside a server, so catch errors as above. Bots started with `@pookiesoft/bongbot-core` already do this.
+- `execute` still throws for other problems, such as `/chat` used in a server the bot has not joined, so catch errors as above. Bots started with `@pookiesoft/bongbot-core` already do this.
 - The cast is only for TypeScript. The command reads just `client.user`, so a plain discord.js `Client` works at runtime.
 
 ### 5. Chat by Mention (Optional)

@@ -1,6 +1,6 @@
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { ChannelType, Client, GuildMember } from 'discord.js';
+import { ChannelType, Client, GuildMember, InteractionContextType } from 'discord.js';
 import { EMBED_BUILDER, LOGGER } from '@pookiesoft/bongbot-core';
 import type { ExtendedClient } from '@pookiesoft/bongbot-core';
 import type { ChatInputCommandInteraction, Message } from 'discord.js';
@@ -36,6 +36,10 @@ describe('chat command', () => {
         expect(chat.data.name).toBe('chat');
         expect(chat.toJSON()).toEqual(chat.data.toJSON());
         expect(chat.toJSON().options).toEqual([expect.objectContaining({ name: 'input', required: true })]);
+    });
+
+    it('is offered only in servers', () => {
+        expect(chatbot.getData(createModel()).toJSON().contexts).toEqual([InteractionContextType.Guild]);
     });
 
     it('names its model and describes its input option for the help command', () => {
@@ -131,10 +135,23 @@ describe('chat command', () => {
 
     it.each([
         ['there is no input', { input: null }, 'No input provided'],
-        ['there is no server ID', { guildId: null }, 'No server ID available'],
+        [
+            'the bot is not in the server',
+            { guildId: SERVER_ID, guild: null },
+            'Chat only works in servers that the bot has joined',
+        ],
     ])('throws without calling the model when %s', async (_reason, options, error) => {
         const model = createModel();
         await expect(chatbot.getData(model).execute(createInteraction(options), FAKE_CLIENT)).rejects.toThrow(error);
+        expect(model.requests).toEqual([]);
+    });
+
+    it('throws a clear error when a mention comes from outside a server', async () => {
+        const model = createModel();
+        const message = Object.assign(createMessage('hello'), { guild: null });
+        await expect(chatbot.getData(model).executeLegacy(message, FAKE_CLIENT)).rejects.toThrow(
+            'Chat only works in servers that the bot has joined'
+        );
         expect(model.requests).toEqual([]);
     });
 
@@ -427,6 +444,7 @@ function createInteraction({
     member = createMember(),
     channel = createChannel(),
     userId = randomUUID(),
+    guild = { members: { fetch: async () => member } },
 }: InteractionOptions = {}) {
     return {
         options: { getString: () => input },
@@ -434,7 +452,7 @@ function createInteraction({
         guildId,
         channelId,
         channel,
-        guild: { members: { fetch: async () => member } },
+        guild,
     } as unknown as ChatInputCommandInteraction;
 }
 
@@ -494,7 +512,9 @@ function createCache(known: Record<string, { displayName: string }>) {
 
 interface InteractionOptions {
     input?: string | null;
-    guildId?: string | null;
+    guildId?: string;
+    /** null when the app is installed for the user, but the bot is not in the server */
+    guild?: object | null;
     channelId?: string;
     userId?: string;
     channel?: ReturnType<typeof createChannel> | null;
