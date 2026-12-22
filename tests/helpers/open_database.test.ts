@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { existsSync } from 'node:fs';
+import { chmodSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { openDatabase } from '../../src/helpers/open_database.js';
@@ -35,6 +35,15 @@ describe('openDatabase', () => {
         expect(database.prepare('PRAGMA user_version').get()).toEqual({ user_version: 99 });
         expect(database.prepare('SELECT name FROM sqlite_schema').all()).toEqual([]);
         database.close();
+    });
+
+    it('refuses a database that it may not write to', () => {
+        const file = path.join(createTemporaryFolder(), 'ai.db');
+        openDatabase(file).close();
+        chmodSync(file, 0o444);
+        expect(() => openDatabase(file)).toThrow(
+            `Cannot open the AI database at "${file}" (AI_DATABASE_PATH): attempt to write a readonly database`
+        );
     });
 
     it('undoes a migration that fails', () => {

@@ -31,10 +31,13 @@ You need [Docker](https://www.docker.com/get-started), a Discord bot token from 
 
     ```bash
     docker build --secret id=NODE_AUTH_TOKEN,env=NODE_AUTH_TOKEN -t bongbot-ai .
-    docker run --env-file .env --volume ./logs:/app/logs --volume ./data:/app/data bongbot-ai
+    mkdir -p data logs
+    docker run --user "$(id -u):$(id -g)" --env-file .env --volume ./logs:/app/logs --volume ./data:/app/data bongbot-ai
     ```
 
     The volumes keep the logs and the [chat history](#chat-history) when the container is replaced. Without the logs volume, the bot warns once and logs to the console, which `docker logs` shows.
+
+    `--user` lets the bot write to your folders. Without it, the container runs as user `65532`, which must own them.
 
 Use Docker for local development too.
 
