@@ -308,7 +308,6 @@ describe('chat command', () => {
             const imageProvider = createImageProvider({
                 data: Buffer.from('picture'),
                 filename: 'found.png',
-                source: { name: 'Safebooru', url: 'https://safebooru.org/1' },
             });
 
             await chatbot.getData(model).execute(createInteraction(), FAKE_CLIENT);
@@ -484,7 +483,7 @@ describe('chat command', () => {
         const IMAGE: FoundImage = {
             data: Buffer.from('picture'),
             filename: 'found.png',
-            source: { name: 'Safebooru', url: 'https://safebooru.org/1' },
+            sourceUrl: 'https://safebooru.org/1',
         };
 
         it('shows the reply with a picture and its source', async () => {
@@ -499,11 +498,12 @@ describe('chat command', () => {
                 signal: expect.any(AbortSignal),
             });
             expect(embeds[0].toJSON()).toEqual({
-                author: { name: 'Picture from Safebooru', url: 'https://safebooru.org/1' },
                 description: '### reply 1',
                 thumbnail: { url: 'attachment://found.png' },
                 footer: {
-                    text: expect.stringMatching(/^Text is AI generated/),
+                    text: expect.stringMatching(
+                        /^Text is AI generated\. feedback: \S+\nsource: https:\/\/safebooru\.org\/1$/
+                    ),
                     icon_url: 'https://example.com/avatar.png',
                 },
             });
@@ -566,7 +566,7 @@ describe('chat command', () => {
 
             expect(files[0].attachment.toString()).toBe('picture');
             expect(embeds[0].toJSON().footer.text).toMatch(/^Images and text are AI generated/);
-            expect(embeds[0].toJSON()).not.toHaveProperty('author');
+            expect(embeds[0].toJSON().footer.text).not.toContain('source:');
             expect(warn).not.toHaveBeenCalled();
         });
 

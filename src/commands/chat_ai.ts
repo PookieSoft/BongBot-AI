@@ -142,16 +142,16 @@ export class ChatCommand {
                 this.timeoutSeconds
             );
             if (!image) throw new Error(`No picture found (search term: ${searchTerm ?? 'none'})`);
-            const { data, filename, source, aiGenerated } = image;
+            const { data, filename, sourceUrl, aiGenerated } = image;
             if (data.length > MAX_IMAGE_BYTES) throw new Error('The picture is too large for Discord');
-            const builder = new EMBED_BUILDER(new AttachmentBuilder(data, { name: filename }))
+            const credit = sourceUrl ? `\nsource: ${sourceUrl}` : '';
+            return new EMBED_BUILDER(new AttachmentBuilder(data, { name: filename }))
                 .constructEmbedWithAttachment(`${HEADING}${text}`, filename)
                 .addFooter(
-                    `${aiGenerated ? 'Images and text are' : 'Text is'} AI generated. ${FEEDBACK_TEXT}`,
+                    `${aiGenerated ? 'Images and text are' : 'Text is'} AI generated. ${FEEDBACK_TEXT}${credit}`,
                     client.user!.displayAvatarURL()
-                );
-            if (source) builder.embed.setAuthor({ name: `Picture from ${source.name}`, url: source.url });
-            return builder.build();
+                )
+                .build();
         } catch (error) {
             LOGGER.default.error(error as Error);
             return await new EMBED_BUILDER().constructEmbedWithRandomFile(text);
