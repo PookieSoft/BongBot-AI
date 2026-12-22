@@ -1,12 +1,13 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { http, HttpResponse } from 'msw';
-import config from '@pookiesoft/bongbot-core';
 import { chatgpt, createChatGpt } from '../../src/models/chatgpt.js';
 import { OPENAI_URL, REQUEST, server } from '../mocks/server.js';
 
 describe('chatgpt', () => {
     beforeEach(() => {
-        Object.assign(config.apis.openai, { apikey: 'env_key', model: 'env-model' });
+        vi.stubEnv('OPENAI_API_KEY', 'env_key');
+        vi.stubEnv('OPENAI_MODEL', 'env-model');
+        vi.stubEnv('OPENAI_URL', undefined);
     });
 
     it('has a name', () => {
@@ -41,8 +42,22 @@ describe('chatgpt', () => {
         expect(requests[0].body.model).toBe('own-model');
     });
 
+    it.each(['http://localhost:11434', 'http://localhost:11434/'])('sends requests to %s when set', async (url) => {
+        vi.stubEnv('OPENAI_URL', url);
+        const requests = captureOpenAI('http://localhost:11434/v1/chat/completions');
+        await chatgpt.reply(REQUEST);
+        expect(requests).toHaveLength(1);
+    });
+
+    it('prefers its own URL to the environment', async () => {
+        vi.stubEnv('OPENAI_URL', 'http://localhost:11434');
+        const requests = captureOpenAI('https://ai.example.com/api/v1/chat/completions');
+        await createChatGpt({ url: 'https://ai.example.com/api' }).reply(REQUEST);
+        expect(requests).toHaveLength(1);
+    });
+
     it('throws when the API key is missing', async () => {
-        config.apis.openai.apikey = null;
+        vi.stubEnv('OPENAI_API_KEY', undefined);
         await expect(chatgpt.reply(REQUEST)).rejects.toThrow('OpenAI API key not set');
     });
 
@@ -57,10 +72,10 @@ describe('chatgpt', () => {
     });
 });
 
-function captureOpenAI() {
+function captureOpenAI(url = OPENAI_URL) {
     const requests: { authorization: string | null; body: any }[] = [];
     server.use(
-        http.post(OPENAI_URL, async ({ request }) => {
+        http.post(url, async ({ request }) => {
             requests.push({ authorization: request.headers.get('authorization'), body: await request.json() });
             return HttpResponse.json({ choices: [{ message: { content: 'openai response' } }] });
         })

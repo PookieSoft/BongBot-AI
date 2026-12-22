@@ -41,6 +41,7 @@ The rules in this file are specific to this project and take precedence over the
 - `src/` - Main source code
     - `standalone.ts` - Entry point for the standalone bot
     - `index.ts` - Package exports for composite bots
+    - `config.ts` - AI settings from the environment: `readConfig`, and `validateConfig` for the standalone bot's startup
     - `commands/` - Slash commands
         - `build_commands.ts` - Builds the command list passed to bongbot-core
         - `chat_ai.ts` - The `/chat` command: `getData(model, options)` returns a `ChatCommand` with its own model and history
@@ -57,7 +58,6 @@ The rules in this file are specific to this project and take precedence over the
 
 The following are imported from `@pookiesoft/bongbot-core` and should NOT be duplicated locally:
 
-- `config` (default export) - Environment config, including `apis.openai` and `apis.googleai`
 - `basicStart` - Bot start-up and lifecycle, including validation of required config
 - `commandBuilder` - Registers commands into `bot.commands`
 - `Caller` - HTTP client wrapper with SSRF protection
@@ -126,7 +126,7 @@ npm run format:check
 
 `src/standalone.ts` bootstraps the standalone bot:
 
-1. Calls bongbot-core's `basicStart` with `buildCommands`; core validates config and handles slash commands
+1. Calls bongbot-core's `basicStart` with `buildCommands`, which checks the AI settings; core checks the Discord token and handles slash commands
 2. On `messageCreate`, sends mentions with text to the chatbot (`executeLegacy`); a mention without text gets a hint
 
 `src/index.ts` is the package entry for composite bots. It exports `chatbot`, whose `getData(model)` builds the command, the `gemini` and `chatgpt` models, and the types for writing a custom model.

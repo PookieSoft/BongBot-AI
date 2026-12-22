@@ -1,12 +1,12 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { http, HttpResponse } from 'msw';
-import config from '@pookiesoft/bongbot-core';
 import { createGemini, gemini } from '../../src/models/gemini.js';
 import { GEMINI_TEXT_URL, REQUEST, geminiReply, server } from '../mocks/server.js';
 
 describe('gemini', () => {
     beforeEach(() => {
-        Object.assign(config.apis.googleai, { apikey: 'env_key', model: 'gemini-2.5-flash-lite' });
+        vi.stubEnv('GOOGLEAI_API_KEY', 'env_key');
+        vi.stubEnv('GOOGLEAI_MODEL', 'env-model');
     });
 
     it('has a name', () => {
@@ -14,7 +14,7 @@ describe('gemini', () => {
     });
 
     it('sends the context, history and message, and returns the reply', async () => {
-        const requests = captureGemini(GEMINI_TEXT_URL);
+        const requests = captureGemini(modelUrl('env-model'));
 
         expect(await gemini.reply(REQUEST)).toBe('gemini response');
 
@@ -30,26 +30,30 @@ describe('gemini', () => {
     });
 
     it('prefers its own options to the environment', async () => {
-        const requests = captureGemini(GEMINI_TEXT_URL.replace('gemini-2.5-flash-lite', 'own-model'));
+        const requests = captureGemini(modelUrl('own-model'));
         await createGemini({ apiKey: 'own_key', model: 'own-model' }).reply(REQUEST);
         expect(requests[0].apiKey).toBe('own_key');
     });
 
     it('throws when the API key is missing', async () => {
-        config.apis.googleai.apikey = null;
+        vi.stubEnv('GOOGLEAI_API_KEY', undefined);
         await expect(gemini.reply(REQUEST)).rejects.toThrow('Google API key not set');
     });
 
     it('throws when the API call fails', async () => {
-        server.use(http.post(GEMINI_TEXT_URL, () => new HttpResponse(null, { status: 503 })));
+        server.use(http.post(modelUrl('env-model'), () => new HttpResponse(null, { status: 503 })));
         await expect(gemini.reply(REQUEST)).rejects.toThrow('503');
     });
 
     it('throws when the reply has no text', async () => {
-        server.use(http.post(GEMINI_TEXT_URL, () => HttpResponse.json(geminiReply([{ text: '' }]))));
+        server.use(http.post(modelUrl('env-model'), () => HttpResponse.json(geminiReply([{ text: '' }]))));
         await expect(gemini.reply(REQUEST)).rejects.toThrow('No response from AI - potentially malicious prompt?');
     });
 });
+
+function modelUrl(model: string) {
+    return GEMINI_TEXT_URL.replace('gemini-3.1-flash-lite', model);
+}
 
 function captureGemini(url: string) {
     const requests: { apiKey: string | null; body: any }[] = [];

@@ -1,12 +1,12 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { http, HttpResponse } from 'msw';
-import config from '@pookiesoft/bongbot-core';
 import { generateGeminiImage } from '../../src/models/gemini_image.js';
 import { GEMINI_IMAGE_URL, geminiReply, server } from '../mocks/server.js';
 
 describe('generateGeminiImage', () => {
     beforeEach(() => {
-        Object.assign(config.apis.googleai, { apikey: 'env_key', image_model: 'gemini-2.5-flash-image-preview' });
+        vi.stubEnv('GOOGLEAI_API_KEY', 'env_key');
+        vi.stubEnv('GOOGLEAI_IMAGE_MODEL', undefined);
     });
 
     it('returns an image that matches the reply', async () => {
