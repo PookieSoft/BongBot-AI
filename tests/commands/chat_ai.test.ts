@@ -1,14 +1,17 @@
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { randomUUID } from 'node:crypto';
+import path from 'node:path';
 import { ChannelType, Client, GuildMember, InteractionContextType } from 'discord.js';
 import { EMBED_BUILDER, LOGGER } from '@pookiesoft/bongbot-core';
 import type { ChatInputCommandInteraction, Message } from 'discord.js';
 import { http, HttpResponse } from 'msw';
 import chatbot, { ChatCommand } from '../../src/commands/chat_ai.js';
+import { MemoryChatHistoryStore } from '../../src/history/memory_chat_history_store.js';
 import type { ChatHistoryStore } from '../../src/history/types.js';
 import type { FoundImage, ImageProvider, ImageRequest } from '../../src/images/types.js';
 import type { AiModel, ChatRequest } from '../../src/models/types.js';
 import { GEMINI_IMAGE_URL, geminiReply, server } from '../mocks/server.js';
+import { createTemporaryFolder } from '../mocks/temporary_folder.js';
 
 const SERVER_ID = 'server_id';
 const CHANNEL_ID = 'channel_id';
@@ -165,6 +168,42 @@ describe('chat command', () => {
     });
 
     describe('history', () => {
+        it('survives a restart by default', async () => {
+            vi.stubEnv('AI_DATABASE_PATH', path.join(createTemporaryFolder(), 'ai.db'));
+            const before = chatbot.getData(createModel());
+            await before.execute(createInteraction(), FAKE_CLIENT);
+            before.close();
+            const model = createModel();
+            const after = chatbot.getData(model);
+            await after.execute(createInteraction(), FAKE_CLIENT);
+            after.close();
+            expect(model.requests[0].history).toEqual([
+                { role: 'user', content: 'Nick: hello' },
+                { role: 'assistant', content: 'reply 1' },
+            ]);
+        });
+
+        it('is described in the help text when the bot keeps it, but not when a host supplies the store', () => {
+            const note = 'saved until about an hour after the last one';
+            const history = new MemoryChatHistoryStore();
+            expect(chatbot.getData(createModel()).fullDesc.description).toContain(note);
+            expect(chatbot.getData(createModel(), { history }).fullDesc.description).not.toContain(note);
+        });
+
+        it('can use a store that has nothing to close', () => {
+            const history = new MemoryChatHistoryStore();
+            expect(() => chatbot.getData(createModel(), { history }).close()).not.toThrow();
+        });
+
+        it('still shows the reply when it cannot be saved, and logs why', async () => {
+            const error = new Error('disk full');
+            const logged = vi.spyOn(LOGGER.default, 'error');
+            const history = { get: async () => [], save: vi.fn().mockRejectedValue(error) };
+            await chatbot.getData(createModel(), { history }).execute(createInteraction(), FAKE_CLIENT);
+            expect(mockRandomFileEmbed).toHaveBeenCalledExactlyOnceWith('reply 1');
+            expect(logged).toHaveBeenCalledExactlyOnceWith(error);
+        });
+
         it('remembers the conversation for each channel separately', async () => {
             const model = createModel();
             const chat = chatbot.getData(model);

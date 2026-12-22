@@ -12,6 +12,9 @@ LOGGER.register(
     }
 );
 
+// chat history stays in memory unless a test sets a path
+process.env.AI_DATABASE_PATH = ':memory:';
+
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => {
     server.resetHandlers();

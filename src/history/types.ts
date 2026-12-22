@@ -6,4 +6,6 @@ export interface ChatHistoryStore {
     get(conversationId: string): Promise<ChatMessage[]>;
     /** adds a user's message and its reply */
     save(conversationId: string, message: ChatMessage, reply: ChatMessage): Promise<void>;
+    /** called when the bot shuts down */
+    close?(): void;
 }

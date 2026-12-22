@@ -15,6 +15,7 @@ ExecStart=/usr/bin/docker run \
   --env-file /etc/bongbot/ai-dev.env \
   --env BRANCH=${BRANCH_NAME} \
   --volume /etc/bongbot/logs-dev:/app/logs \
+  --volume /etc/bongbot/ai-data-dev:/app/data \
   mirasi/bongbot-ai-develop:latest
 
 ExecStop=/usr/bin/docker stop bongbot-ai-develop-%i

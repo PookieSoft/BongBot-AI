@@ -11,7 +11,7 @@ import type {
 } from 'discord.js';
 import { readConfig } from '../config.js';
 import { Cooldown } from '../helpers/cooldown.js';
-import { MemoryChatHistoryStore } from '../history/memory_chat_history_store.js';
+import { SqliteChatHistoryStore } from '../history/sqlite_chat_history_store.js';
 import type { ChatHistoryStore } from '../history/types.js';
 import { createBooru } from '../images/booru.js';
 import { geminiImages } from '../images/gemini_images.js';
@@ -27,6 +27,8 @@ const MAX_USER_LOOKUPS = 10;
 /** Discord's upload limit in a server without boosts */
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const FEEDBACK_TEXT = 'feedback: https://forms.gle/dYBxiw315h47NpNf7';
+const HISTORY_NOTE =
+    'So that BongBot can follow the conversation, messages to it and its replies are saved until about an hour after the last one.';
 const BOT_CONTEXT =
     'You are a Discord chatbot AI meant to mimic a Tsundere personality. Messages from different users have the Discord username appended as NAME: before each message in the chat history. You do not need to prefix your messages. You are to respond in a short, somewhat rude but playful manner, typical of a tsundere character. You may occasionally give compliments or show a softer side, but always with a hint of reluctance or embarrassment. Keep responses concise and to the point, avoiding long explanations. Use casual language and slang where appropriate, and feel free to include light teasing or sarcasm. Do not mention that you are an AI or chatbot. Keep the tone consistent with a tsundere archetype from anime or manga. Answer any factual questions to the best of your ability, but maintain your tsundere personality in your responses.';
 
@@ -55,7 +57,7 @@ export class ChatCommand {
     constructor(
         model: AiModel,
         {
-            history = new MemoryChatHistoryStore(),
+            history,
             imageSearch = readConfig().imageSearch,
             imageProvider = selectImageProvider(imageSearch),
             cooldownSeconds = readConfig().cooldownSeconds,
@@ -63,12 +65,12 @@ export class ChatCommand {
         }: ChatCommandOptions = {}
     ) {
         this.model = model;
-        this.history = history;
         if (imageSearch) imageProvider?.checkSearchTerm?.(imageSearch);
         this.imageSearch = imageSearch;
         this.imageProvider = imageProvider;
         this.cooldown = new Cooldown(cooldownSeconds);
         this.timeoutSeconds = checkTimeout(timeoutSeconds);
+        this.history = history ?? new SqliteChatHistoryStore();
         this.fullDesc = {
             options: [
                 {
@@ -76,12 +78,17 @@ export class ChatCommand {
                     description: 'The input you want to send to BongBot, how else are you going to talk to them?',
                 },
             ],
-            description: `Talk to BongBot! Replies come from ${model.name}.`,
+            description: `Talk to BongBot! Replies come from ${model.name}.${history ? '' : ` ${HISTORY_NOTE}`}`,
         };
     }
 
     toJSON() {
         return this.data.toJSON();
+    }
+
+    /** closes the chat history; call it when the bot shuts down */
+    close() {
+        this.history.close?.();
     }
 
     async execute(interaction: ChatInputCommandInteraction, client: ChatClient) {
@@ -115,7 +122,11 @@ export class ChatCommand {
             LOGGER.default.error(error as Error);
             return await new EMBED_BUILDER().constructEmbedWithRandomFile(getFailureReply(error));
         }
-        await this.history.save(channelId, message, { role: 'assistant', content: text });
+        try {
+            await this.history.save(channelId, message, { role: 'assistant', content: text });
+        } catch (error) {
+            LOGGER.default.error(error as Error);
+        }
         return await this.buildReply(text, client);
     }
 
@@ -185,7 +196,7 @@ function shorten(reply: string) {
 type ChatClient = Pick<Client, 'user'>;
 
 export interface ChatCommandOptions {
-    /** defaults to a new in-memory store, so each command has its own conversations */
+    /** defaults to a SQLite database at AI_DATABASE_PATH, then ./data/ai.db */
     history?: ChatHistoryStore;
     /** what to search for pictures of; defaults to AI_IMAGE_SEARCH */
     imageSearch?: string;

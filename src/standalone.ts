@@ -7,6 +7,14 @@ const bot = await basicStart('PookieSoft', 'BongBot-AI', buildCommands);
 /** an error left uncaught here would end the process */
 bot.on('messageCreate', (message: Message) => respondToMention(message).catch(logError));
 
+for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, stop);
+
+async function stop() {
+    await bot.destroy().catch(logError);
+    bot.commands.get('chat')!.close();
+    process.exit(0);
+}
+
 async function respondToMention(message: Message) {
     if (message.author.bot || !message.mentions.users.has(bot.user!.id)) return;
     const content = message.content.replace(new RegExp(`<@!?${bot.user!.id}>`, 'g'), '').trim();
