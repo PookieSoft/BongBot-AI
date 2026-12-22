@@ -91,6 +91,7 @@ A listed Gemini model may still have no free quota. See [Gemini API pricing](htt
 
 - `/chat input:<message>` - Talk to the bot.
 - Mention the bot with a message to do the same without a slash command.
+- Other people, roles and channels you mention reach the bot by name, e.g. `@Bob`.
 
 Chat works only in servers, not in DMs.
 
