@@ -38,13 +38,17 @@ describe('MemoryChatHistoryStore', () => {
         expect(await contents(store, 'chat')).toEqual(['message 1', 'reply 1', 'message 2', 'reply 2']);
     });
 
-    it('drops the oldest exchange after the first message once full', async () => {
+    it('drops the oldest whole exchange past 100 messages', async () => {
         const store = new MemoryChatHistoryStore();
-        for (let i = 0; i < 50; i++) await saveExchange(store, 'chat', i);
+        for (let i = 1; i <= 50; i++) await saveExchange(store, 'chat', i);
+        expect(await contents(store, 'chat')).toHaveLength(100);
+
+        await saveExchange(store, 'chat', 51);
+
         const messages = await contents(store, 'chat');
-        expect(messages).toHaveLength(98);
-        expect(messages.slice(0, 2)).toEqual(['message 0', 'reply 1']);
-        expect(messages.at(-1)).toBe('reply 49');
+        expect(messages).toHaveLength(100);
+        expect(messages.slice(0, 2)).toEqual(['message 2', 'reply 2']);
+        expect(messages.at(-1)).toBe('reply 51');
     });
 });
 
