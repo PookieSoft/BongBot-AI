@@ -7,6 +7,7 @@ describe('readConfig', () => {
             openai: { active: false, model: 'gpt-6-luna', url: 'https://api.openai.com' },
             googleai: { active: false, model: 'gemini-3.1-flash-lite', imageModel: 'gemini-3.1-flash-image' },
             cooldownSeconds: 10,
+            timeoutSeconds: 30,
         });
     });
 
@@ -21,11 +22,13 @@ describe('readConfig', () => {
             GOOGLEAI_MODEL: 'google-model',
             GOOGLEAI_IMAGE_MODEL: 'image-model',
             AI_COOLDOWN_SECONDS: '0',
+            AI_TIMEOUT_SECONDS: '90',
         };
         expect(readConfig(env)).toEqual({
             openai: { active: true, apiKey: 'openai_key', model: 'openai-model', url: 'http://localhost:11434' },
             googleai: { active: true, apiKey: 'google_key', model: 'google-model', imageModel: 'image-model' },
             cooldownSeconds: 0,
+            timeoutSeconds: 90,
         });
     });
 

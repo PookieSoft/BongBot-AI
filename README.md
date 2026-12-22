@@ -40,19 +40,20 @@ Use Docker for local development too.
 
 ## Environment Variables
 
-| Variable               | Required              | Description                                                               |
-| ---------------------- | --------------------- | ------------------------------------------------------------------------- |
-| `DISCORD_API_KEY`      | ✅                    | Your Discord bot token                                                    |
-| `DISCORD_CHANNEL_ID`   | ❌                    | Default channel ID for info card on bot launch                            |
-| `OPENAI_ACTIVE`        | ❌                    | `true` or `false`: use OpenAI (default `false`)                           |
-| `OPENAI_API_KEY`       | When OpenAI is active | OpenAI API key                                                            |
-| `OPENAI_MODEL`         | ❌                    | OpenAI model (default `gpt-6-luna`)                                       |
-| `OPENAI_URL`           | ❌                    | API address, without `/v1` (default `https://api.openai.com`)             |
-| `GOOGLEAI_ACTIVE`      | ❌                    | `true` or `false`: use Gemini (default `false`)                           |
-| `GOOGLEAI_API_KEY`     | When Gemini is active | Google AI API key                                                         |
-| `GOOGLEAI_MODEL`       | ❌                    | Gemini text model (default `gemini-3.1-flash-lite`)                       |
-| `GOOGLEAI_IMAGE_MODEL` | ❌                    | Gemini image model (default `gemini-3.1-flash-image`, paid keys only)     |
-| `AI_COOLDOWN_SECONDS`  | ❌                    | Seconds each user waits between messages (default `10`, `0` turns it off) |
+| Variable               | Required              | Description                                                                  |
+| ---------------------- | --------------------- | ---------------------------------------------------------------------------- |
+| `DISCORD_API_KEY`      | ✅                    | Your Discord bot token                                                       |
+| `DISCORD_CHANNEL_ID`   | ❌                    | Default channel ID for info card on bot launch                               |
+| `OPENAI_ACTIVE`        | ❌                    | `true` or `false`: use OpenAI (default `false`)                              |
+| `OPENAI_API_KEY`       | When OpenAI is active | OpenAI API key                                                               |
+| `OPENAI_MODEL`         | ❌                    | OpenAI model (default `gpt-6-luna`)                                          |
+| `OPENAI_URL`           | ❌                    | API address, without `/v1` (default `https://api.openai.com`)                |
+| `GOOGLEAI_ACTIVE`      | ❌                    | `true` or `false`: use Gemini (default `false`)                              |
+| `GOOGLEAI_API_KEY`     | When Gemini is active | Google AI API key                                                            |
+| `GOOGLEAI_MODEL`       | ❌                    | Gemini text model (default `gemini-3.1-flash-lite`)                          |
+| `GOOGLEAI_IMAGE_MODEL` | ❌                    | Gemini image model (default `gemini-3.1-flash-image`, paid keys only)        |
+| `AI_COOLDOWN_SECONDS`  | ❌                    | Seconds each user waits between messages (default `10`, `0` turns it off)    |
+| `AI_TIMEOUT_SECONDS`   | ❌                    | Seconds to wait for the model before giving up (default `30`, at most `900`) |
 
 - `OPENAI_ACTIVE` and `GOOGLEAI_ACTIVE` choose the standalone bot's model. In your own bot, you choose it in code.
 - OpenAI takes precedence if both providers are active.
@@ -148,7 +149,7 @@ Bots built on `@pookiesoft/bongbot-core` usually have this folder already.
 
 Set those [environment variables](#environment-variables) before anyone uses `/chat`: they are read for each reply. To pass the settings in code instead, use `createGemini({ apiKey, model })` or `createChatGpt({ apiKey, model, url })`.
 
-Build the command once, as each one keeps its own chat history and cooldowns. To set the cooldown in code, use `chatbot.getData(gemini, { cooldownSeconds: 30 })`. Then send it to Discord with the rest of your commands:
+Build the command once, as each one keeps its own chat history and cooldowns. To set the cooldown or timeout in code, use `chatbot.getData(gemini, { cooldownSeconds: 30, timeoutSeconds: 60 })`. Then send it to Discord with the rest of your commands:
 
 ```ts
 // chat.ts
@@ -191,8 +192,8 @@ client.on(Events.InteractionCreate, async (interaction) => {
 await client.login(process.env.DISCORD_TOKEN);
 ```
 
-- **When the model fails or takes over 30 seconds, `execute` returns a friendly reply** and logs the full error. Users never see the provider's own message.
-- **A request that takes over 30 seconds is cancelled,** but it can still count towards your quota. Google says it charges for cancelled requests.
+- **When the model fails or takes longer than `AI_TIMEOUT_SECONDS`, `execute` returns a friendly reply** and logs the full error. Users never see the provider's own message.
+- **A request that takes too long is cancelled,** but it can still count towards your quota. Google says it charges for cancelled requests.
 - **Logs go to the `logs` folder** in your bot's working directory. If there is no such folder, they go to the console.
 - **The logger needs a session ID.** Set one when your bot starts: `process.env.SESSION_ID = crypto.randomUUID()`. Bots started with `@pookiesoft/bongbot-core` already have one.
 - `execute` still throws for other problems, such as `/chat` used in a server the bot has not joined, so catch errors as above. Bots started with `@pookiesoft/bongbot-core` already do this.
@@ -236,7 +237,7 @@ export const chat = chatbot.getData(ollama);
 - `context` is the bot's personality. Send it as the system prompt.
 - `history` holds the earlier messages, oldest first. `message` is the new one, and is not in `history`.
 - Each message has a `role` (`user` or `assistant`) and its `content`. User messages start with the author's name, e.g. `Nick: hello`.
-- `signal` is aborted after 30 seconds, when the bot stops waiting. Pass it on to cancel the request.
+- `signal` is aborted when the bot stops waiting, after 30 seconds by default. Pass it on to cancel the request.
 - Return the reply as text, or throw if there is none. A failed reply is not added to the history.
 - Give the error the HTTP `status` if you have it. The bot then tells users whether it is out of quota (402 or 429) or busy (503).
 

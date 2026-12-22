@@ -1,7 +1,8 @@
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { getFailureReply, withTimeout } from '../../src/models/model_failure.js';
 
-const TIMEOUT_MS = 30_000;
+const TIMEOUT_SECONDS = 30;
+const TIMEOUT_MS = TIMEOUT_SECONDS * 1000;
 
 describe('withTimeout', () => {
     beforeEach(() => vi.useFakeTimers());
@@ -9,7 +10,7 @@ describe('withTimeout', () => {
 
     it('returns the result of a call that finishes in time', async () => {
         const call = new Promise((resolve) => setTimeout(() => resolve('done'), TIMEOUT_MS - 1));
-        const result = withTimeout(() => call);
+        const result = withTimeout(() => call, TIMEOUT_SECONDS);
         await vi.advanceTimersByTimeAsync(TIMEOUT_MS - 1);
         expect(await result).toBe('done');
         expect(vi.getTimerCount()).toBe(0);
@@ -17,7 +18,7 @@ describe('withTimeout', () => {
 
     it('passes on the error of a call that fails in time', async () => {
         const error = new Error('broken');
-        await expect(withTimeout(() => Promise.reject(error))).rejects.toBe(error);
+        await expect(withTimeout(() => Promise.reject(error), TIMEOUT_SECONDS)).rejects.toBe(error);
         expect(vi.getTimerCount()).toBe(0);
     });
 
@@ -26,12 +27,15 @@ describe('withTimeout', () => {
         const call = () => {
             throw error;
         };
-        await expect(withTimeout(call)).rejects.toBe(error);
+        await expect(withTimeout(call, TIMEOUT_SECONDS)).rejects.toBe(error);
         expect(vi.getTimerCount()).toBe(0);
     });
 
     it('fails a call that takes 30 seconds', async () => {
-        const outcome = Promise.race([withTimeout(() => new Promise(() => {})).catch(String), waitFor(TIMEOUT_MS + 1)]);
+        const outcome = Promise.race([
+            withTimeout(() => new Promise(() => {}), TIMEOUT_SECONDS).catch(String),
+            waitFor(TIMEOUT_MS + 1),
+        ]);
         await vi.advanceTimersByTimeAsync(TIMEOUT_MS + 1);
         expect(await outcome).toContain('No reply within 30 seconds');
     });
@@ -49,7 +53,7 @@ describe('withTimeout', () => {
         let signal: AbortSignal | undefined;
         await withTimeout(async (given) => {
             signal = given;
-        });
+        }, TIMEOUT_SECONDS);
         await vi.advanceTimersByTimeAsync(TIMEOUT_MS);
         expect(signal!.aborted).toBe(false);
     });
@@ -66,7 +70,7 @@ describe('getFailureReply', () => {
 
     it('answers a timeout in character', async () => {
         vi.useFakeTimers();
-        const error = withTimeout(() => new Promise(() => {})).catch((error) => error);
+        const error = withTimeout(() => new Promise(() => {}), TIMEOUT_SECONDS).catch((error) => error);
         const outcome = Promise.race([error, waitFor(TIMEOUT_MS + 1)]);
         await vi.advanceTimersByTimeAsync(TIMEOUT_MS + 1);
         vi.useRealTimers();
@@ -88,7 +92,7 @@ function startCall() {
     const error = withTimeout((given) => {
         signal = given;
         return new Promise(() => {});
-    }).catch((error) => error);
+    }, TIMEOUT_SECONDS).catch((error) => error);
     return { signal: signal!, error };
 }
 

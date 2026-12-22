@@ -15,6 +15,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): AiConfig {
             imageModel: env.GOOGLEAI_IMAGE_MODEL || 'gemini-3.1-flash-image',
         },
         cooldownSeconds: Number(env.AI_COOLDOWN_SECONDS || 10),
+        timeoutSeconds: Number(env.AI_TIMEOUT_SECONDS || 30),
     };
 }
 
@@ -40,6 +41,7 @@ export interface AiConfig {
     openai: ProviderConfig & { url: string };
     googleai: ProviderConfig & { imageModel: string };
     cooldownSeconds: number;
+    timeoutSeconds: number;
 }
 
 interface ProviderConfig {

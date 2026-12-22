@@ -352,6 +352,38 @@ describe('chat command', () => {
             expect(reply.mock.calls[0][0].signal!.aborted).toBe(true);
         });
 
+        it.each([
+            ['the environment', '60', undefined],
+            ['its option, over the environment', '5', 60],
+        ])('takes its timeout from %s', async (_source, setting, timeoutSeconds) => {
+            vi.useFakeTimers();
+            vi.stubEnv('AI_TIMEOUT_SECONDS', setting);
+            const model = createModel();
+            vi.spyOn(model, 'reply').mockReturnValue(new Promise(() => {}));
+
+            void chatbot.getData(model, { timeoutSeconds }).execute(createInteraction(), FAKE_CLIENT);
+            await vi.advanceTimersByTimeAsync(59_999);
+            expect(mockRandomFileEmbed).not.toHaveBeenCalled();
+            await vi.advanceTimersByTimeAsync(1);
+
+            expect(mockRandomFileEmbed).toHaveBeenCalledExactlyOnceWith(
+                'Ugh, I was thinking too hard... Ask me again.'
+            );
+            expect(logError).toHaveBeenCalledExactlyOnceWith(
+                expect.objectContaining({ message: 'No reply within 60 seconds' })
+            );
+        });
+
+        it.each([0, -1, 900.1, Infinity, NaN])('refuses a timeout of %s seconds', (timeoutSeconds) => {
+            expect(() => chatbot.getData(createModel(), { timeoutSeconds })).toThrow(
+                `The model timeout (AI_TIMEOUT_SECONDS or timeoutSeconds) must be above 0 and at most 900 seconds, but is ${timeoutSeconds}`
+            );
+        });
+
+        it('accepts a timeout of 900 seconds', () => {
+            expect(() => chatbot.getData(createModel(), { timeoutSeconds: 900 })).not.toThrow();
+        });
+
         it('still replies when the logger cannot start, e.g. without a logs folder', async () => {
             class BrokenLogger {
                 constructor() {
@@ -410,6 +442,17 @@ describe('chat command', () => {
 
             expect(mockRandomFileEmbed).toHaveBeenCalledWith('reply 1');
             expect(logError).toHaveBeenCalledWith(error);
+        });
+
+        it('uses the same timeout for the image', async () => {
+            vi.useFakeTimers();
+            const generateImage = () => new Promise<Buffer>(() => {});
+            const chat = chatbot.getData(createModel(), { generateImage, timeoutSeconds: 5 });
+            void chat.execute(createInteraction(), FAKE_CLIENT);
+            await vi.advanceTimersByTimeAsync(5_000);
+            vi.useRealTimers();
+
+            expect(mockRandomFileEmbed).toHaveBeenCalledExactlyOnceWith('reply 1');
         });
 
         it('falls back to a random file when the image takes 30 seconds', async () => {
