@@ -84,13 +84,13 @@ async function getGeminiResponse(message: string, authorName: string, serverId: 
     const textModel = genAI.getGenerativeModel({ model: GOOGLEAI.model, systemInstruction: BOT_CONTEXT });
     const history = getHistory(message, authorName, serverId);
     const chat = textModel.startChat({
-        history: history.map(({ role, content }) => ({
+        history: history.slice(0, -1).map(({ role, content }) => ({
             role: role === 'assistant' ? 'model' : 'user',
             parts: [{ text: content }],
         })),
         generationConfig: { maxOutputTokens: MAX_OUTPUT_TOKENS },
     });
-    const text = (await chat.sendMessage(message)).response.text();
+    const text = (await chat.sendMessage(history.at(-1)!.content)).response.text();
     if (!text) throw new Error('No response from AI - potentially malicious prompt?');
     history.push({ role: 'assistant', content: text });
     CHAT_HISTORY[serverId] = history;

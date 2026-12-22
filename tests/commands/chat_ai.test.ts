@@ -172,13 +172,14 @@ describe('chat command', () => {
             expect(mockRandomFileEmbed).not.toHaveBeenCalled();
         });
 
-        it('sends the personality prompt and earlier conversation', async () => {
+        it('sends the personality prompt and each message once, with its author', async () => {
             const bodies = captureGemini(GEMINI_TEXT_URL, [{ text: 'gemini response' }]);
             await chatbot.execute(createInteraction({ input: 'first' }), FAKE_CLIENT);
             await chatbot.execute(createInteraction({ input: 'second' }), FAKE_CLIENT);
 
             expect(JSON.stringify(bodies[1].systemInstruction)).toContain('Tsundere');
-            expect(bodies[1].contents.slice(0, 3)).toEqual([
+            expect(bodies[0].contents).toEqual([{ role: 'user', parts: [{ text: 'Nick: first' }] }]);
+            expect(bodies[1].contents).toEqual([
                 { role: 'user', parts: [{ text: 'Nick: first' }] },
                 { role: 'model', parts: [{ text: 'gemini response' }] },
                 { role: 'user', parts: [{ text: 'Nick: second' }] },
