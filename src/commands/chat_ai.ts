@@ -1,4 +1,4 @@
-import { AttachmentBuilder, SlashCommandBuilder } from 'discord.js';
+import { AttachmentBuilder, SlashCommandBuilder, cleanContent } from 'discord.js';
 import { EMBED_BUILDER, LOGGER } from '@pookiesoft/bongbot-core';
 import type { ChatInputCommandInteraction, GuildMember, Message } from 'discord.js';
 import type { ExtendedClient } from '@pookiesoft/bongbot-core';
@@ -57,7 +57,8 @@ export class ChatCommand {
     }
 
     async executeLegacy(msg: Message, client: ExtendedClient) {
-        const input = msg.content.replace(/<@!?(\d+)>/g, '').trim();
+        const withoutBot = msg.content.replace(new RegExp(`<@!?${client.user!.id}>`, 'g'), '');
+        const input = cleanContent(withoutBot, msg.channel).trim();
         const member = await msg.guild!.members.fetch(msg.author.id);
         return await this.chat(input, member, msg.channelId, client);
     }

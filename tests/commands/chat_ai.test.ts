@@ -1,4 +1,5 @@
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { ChannelType } from 'discord.js';
 import { EMBED_BUILDER, LOGGER } from '@pookiesoft/bongbot-core';
 import type { ExtendedClient } from '@pookiesoft/bongbot-core';
 import type { ChatInputCommandInteraction, Message } from 'discord.js';
@@ -9,9 +10,14 @@ import type { AiModel, ChatRequest } from '../../src/models/types.js';
 const SERVER_ID = 'server_id';
 const CHANNEL_ID = 'channel_id';
 const TIMEOUT_MS = 30_000;
+const BOT_ID = '100000000000000001';
+const BOB_ID = '100000000000000002';
+const STRANGER_ID = '100000000000000003';
+const ROLE_ID = '100000000000000004';
+const OTHER_CHANNEL_ID = '100000000000000005';
 const RANDOM_FILE_PAYLOAD = { embeds: [], files: [] } as any;
 const FAKE_CLIENT = {
-    user: { displayAvatarURL: () => 'https://example.com/avatar.png' },
+    user: { id: BOT_ID, displayAvatarURL: () => 'https://example.com/avatar.png' },
 } as unknown as ExtendedClient;
 
 const mockRandomFileEmbed = vi.spyOn(EMBED_BUILDER.prototype, 'constructEmbedWithRandomFile');
@@ -51,10 +57,25 @@ describe('chat command', () => {
         expect(mockRandomFileEmbed).toHaveBeenCalledWith('reply 1');
     });
 
-    it('strips mentions from messages', async () => {
+    it.each([
+        ["removes the bot's mention", `<@${BOT_ID}> hi there`, 'hi there'],
+        ["removes the bot's nickname mention", `hi there <@!${BOT_ID}>`, 'hi there'],
+        [
+            'names another user by their server nickname',
+            `<@${BOT_ID}> what do you think of <@${BOB_ID}>?`,
+            'what do you think of @Bob?',
+        ],
+        ['names a nickname mention of another user', `<@${BOT_ID}> hug <@!${BOB_ID}>`, 'hug @Bob'],
+        ['names a user who is not in the server', `<@${BOT_ID}> hug <@${STRANGER_ID}>`, 'hug @Stranger'],
+        [
+            'names roles and channels',
+            `<@${BOT_ID}> tell <@&${ROLE_ID}> in <#${OTHER_CHANNEL_ID}>`,
+            'tell @Mods in #general',
+        ],
+    ])('%s', async (_description, content, expected) => {
         const model = createModel();
-        await chatbot.getData(model).executeLegacy(createMessage('<@123> hi there <@!456>'), FAKE_CLIENT);
-        expect(model.requests[0].message.content).toBe('Nick: hi there');
+        await chatbot.getData(model).executeLegacy(createMessage(content), FAKE_CLIENT);
+        expect(model.requests[0].message.content).toBe(`Nick: ${expected}`);
     });
 
     it('uses the global name when there is no nickname', async () => {
@@ -82,7 +103,7 @@ describe('chat command', () => {
 
     it('throws when a mention has no text besides the mention', async () => {
         await expect(
-            chatbot.getData(createModel()).executeLegacy(createMessage('<@!123>'), FAKE_CLIENT)
+            chatbot.getData(createModel()).executeLegacy(createMessage(`<@!${BOT_ID}>`), FAKE_CLIENT)
         ).rejects.toThrow('No input provided');
     });
 
@@ -273,11 +294,21 @@ function createInteraction({
 }
 
 function createMessage(content: string, member: object = { nickname: 'Nick' }, channelId = CHANNEL_ID) {
+    const guild = {
+        id: SERVER_ID,
+        members: { fetch: async () => member, cache: new Map([[BOB_ID, { displayName: 'Bob' }]]) },
+        roles: { cache: new Map([[ROLE_ID, { name: 'Mods' }]]) },
+    };
+    const client = {
+        users: { cache: new Map([[STRANGER_ID, { displayName: 'Stranger' }]]) },
+        channels: { cache: new Map([[OTHER_CHANNEL_ID, { name: 'general' }]]) },
+    };
     return {
         content,
         author: { id: 'user_id' },
         channelId,
-        guild: { id: SERVER_ID, members: { fetch: async () => member } },
+        channel: { type: ChannelType.GuildText, guild, client },
+        guild,
     } as unknown as Message;
 }
 
