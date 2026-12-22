@@ -1,5 +1,7 @@
-import { describe, it, expect } from 'vitest';
+import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { MemoryChatHistoryStore } from '../../src/history/memory_chat_history_store.js';
+
+const HOUR_MS = 60 * 60 * 1000;
 
 describe('MemoryChatHistoryStore', () => {
     it('has no messages for a new conversation', async () => {
@@ -68,6 +70,40 @@ describe('MemoryChatHistoryStore', () => {
         const store = new MemoryChatHistoryStore();
         await store.save('chat', { role: 'user', content: 'm'.repeat(20_000) }, { role: 'assistant', content: 'r' });
         expect(await contents(store, 'chat')).toEqual([]);
+    });
+
+    describe('when idle', () => {
+        beforeEach(() => vi.useFakeTimers());
+        afterEach(() => vi.useRealTimers());
+
+        it('forgets a conversation an hour after its last exchange', async () => {
+            const store = new MemoryChatHistoryStore();
+            await saveExchange(store, 'chat', 1);
+            vi.advanceTimersByTime(HOUR_MS - 1);
+            await saveExchange(store, 'chat', 2);
+            vi.advanceTimersByTime(HOUR_MS - 1);
+            expect(await contents(store, 'chat')).toHaveLength(4);
+
+            vi.advanceTimersByTime(1);
+
+            expect(await contents(store, 'chat')).toEqual([]);
+        });
+
+        it('starts afresh when an exchange is saved after the hour', async () => {
+            const store = new MemoryChatHistoryStore();
+            await saveExchange(store, 'chat', 1);
+            vi.advanceTimersByTime(HOUR_MS);
+            await saveExchange(store, 'chat', 2);
+            expect(await contents(store, 'chat')).toEqual(['message 2', 'reply 2']);
+        });
+
+        it('frees the memory of idle conversations when another is saved', async () => {
+            const store = new MemoryChatHistoryStore();
+            await saveExchange(store, 'idle', 1);
+            vi.advanceTimersByTime(HOUR_MS);
+            await saveExchange(store, 'active', 2);
+            expect([...store['conversations'].keys()]).toEqual(['active']);
+        });
     });
 });
 
