@@ -38,21 +38,38 @@ Use Docker for local development too.
 
 ## Environment Variables
 
-| Variable               | Required              | Description                                                   |
-| ---------------------- | --------------------- | ------------------------------------------------------------- |
-| `DISCORD_API_KEY`      | ✅                    | Your Discord bot token                                        |
-| `DISCORD_CHANNEL_ID`   | ❌                    | Default channel ID for info card on bot launch                |
-| `OPENAI_ACTIVE`        | ❌                    | Set to exactly `true` to use OpenAI (default `false`)         |
-| `OPENAI_API_KEY`       | When OpenAI is active | OpenAI API key                                                |
-| `OPENAI_MODEL`         | ❌                    | OpenAI model (default `gpt-4o`)                               |
-| `GOOGLEAI_ACTIVE`      | ❌                    | Set to exactly `true` to use Gemini (default `false`)         |
-| `GOOGLEAI_API_KEY`     | When Gemini is active | Google AI API key                                             |
-| `GOOGLEAI_MODEL`       | ❌                    | Gemini text model (default `gemini-2.5-flash-lite`)           |
-| `GOOGLEAI_IMAGE_MODEL` | ❌                    | Gemini image model (default `gemini-2.5-flash-image-preview`) |
+| Variable               | Required              | Description                                                           |
+| ---------------------- | --------------------- | --------------------------------------------------------------------- |
+| `DISCORD_API_KEY`      | ✅                    | Your Discord bot token                                                |
+| `DISCORD_CHANNEL_ID`   | ❌                    | Default channel ID for info card on bot launch                        |
+| `OPENAI_ACTIVE`        | ❌                    | `true` or `false`: use OpenAI (default `false`)                       |
+| `OPENAI_API_KEY`       | When OpenAI is active | OpenAI API key                                                        |
+| `OPENAI_MODEL`         | ❌                    | OpenAI model (default `gpt-6-luna`)                                   |
+| `GOOGLEAI_ACTIVE`      | ❌                    | `true` or `false`: use Gemini (default `false`)                       |
+| `GOOGLEAI_API_KEY`     | When Gemini is active | Google AI API key                                                     |
+| `GOOGLEAI_MODEL`       | ❌                    | Gemini text model (default `gemini-3.1-flash-lite`)                   |
+| `GOOGLEAI_IMAGE_MODEL` | ❌                    | Gemini image model (default `gemini-3.1-flash-image`, paid keys only) |
 
 - `OPENAI_ACTIVE` and `GOOGLEAI_ACTIVE` choose the standalone bot's model. In your own bot, you choose it in code.
 - OpenAI takes precedence if both providers are active.
 - With neither active, the bot replies that no AI service is active.
+- The standalone bot stops at startup if an active provider has no API key, or if an `ACTIVE` setting is not `true` or `false`.
+
+### Check Which Models Your Key Can Use
+
+`gemini-3.1-flash-lite` works with a free Google AI key. Image models need a paid key: without one, Gemini replies show a bundled picture. OpenAI models are paid.
+
+If replies fail because a model is not found, list the models your key can see, and set `GOOGLEAI_MODEL` or `OPENAI_MODEL` to one of them:
+
+```bash
+# Gemini
+curl -H "x-goog-api-key: $GOOGLEAI_API_KEY" "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000"
+
+# OpenAI
+curl -H "Authorization: Bearer $OPENAI_API_KEY" https://api.openai.com/v1/models
+```
+
+A listed Gemini model may still have no free quota. See [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing) for the models with a free tier.
 
 ## Commands
 
@@ -107,7 +124,7 @@ Bots built on `@pookiesoft/bongbot-core` usually have this folder already.
 | `gemini`  | `GOOGLEAI_API_KEY`, `GOOGLEAI_MODEL` |
 | `chatgpt` | `OPENAI_API_KEY`, `OPENAI_MODEL`     |
 
-Set those [environment variables](#environment-variables) before your bot starts: they are read when the package is imported. To pass the settings in code instead, use `createGemini({ apiKey, model })` or `createChatGpt({ apiKey, model })`.
+Set those [environment variables](#environment-variables) before anyone uses `/chat`: they are read for each reply. To pass the settings in code instead, use `createGemini({ apiKey, model })` or `createChatGpt({ apiKey, model })`.
 
 Build the command once, as each one keeps its own chat history. Then send it to Discord with the rest of your commands:
 
