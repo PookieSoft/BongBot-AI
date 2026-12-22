@@ -206,6 +206,36 @@ describe('chat command', () => {
         });
     });
 
+    describe('long replies', () => {
+        const LONGEST = 'a'.repeat(4_092);
+        const SHORTENED = `${'a'.repeat(4_091)}…`;
+
+        it.each([
+            ['keeps a reply at the limit', LONGEST, LONGEST],
+            ['shortens a reply over the limit', `${LONGEST}a`, SHORTENED],
+            ['does not cut an emoji in half', `${'a'.repeat(4_090)}😀bc`, `${'a'.repeat(4_090)}…`],
+        ])('%s, with and without an image', async (_description, reply, expected) => {
+            const model = createModel();
+            vi.spyOn(model, 'reply').mockResolvedValue(reply);
+            const generateImage = async () => Buffer.from('image');
+
+            await chatbot.getData(model).execute(createInteraction(), FAKE_CLIENT);
+            const withImage = await chatbot.getData(model, { generateImage }).execute(createInteraction(), FAKE_CLIENT);
+
+            expect(mockRandomFileEmbed.mock.calls).toEqual([[expected]]);
+            expect((withImage as any).embeds[0].toJSON().description).toBe(`### ${expected}`);
+        });
+
+        it('remembers the reply as it was sent', async () => {
+            const model = createModel();
+            const reply = vi.spyOn(model, 'reply').mockResolvedValue(`${LONGEST}a`);
+            const chat = chatbot.getData(model);
+            await chat.execute(createInteraction(), FAKE_CLIENT);
+            await chat.execute(createInteraction(), FAKE_CLIENT);
+            expect(reply.mock.calls[1][0].history[1].content).toBe(SHORTENED);
+        });
+    });
+
     describe('cooldown', () => {
         beforeEach(() => vi.useFakeTimers());
         afterEach(() => vi.useRealTimers());
