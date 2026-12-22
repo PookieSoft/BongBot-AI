@@ -2,7 +2,6 @@ import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { ChannelType, Client, GuildMember, InteractionContextType } from 'discord.js';
 import { EMBED_BUILDER, LOGGER } from '@pookiesoft/bongbot-core';
-import type { ExtendedClient } from '@pookiesoft/bongbot-core';
 import type { ChatInputCommandInteraction, Message } from 'discord.js';
 import chatbot, { ChatCommand } from '../../src/commands/chat_ai.js';
 import type { ChatHistoryStore } from '../../src/history/types.js';
@@ -20,7 +19,7 @@ const UNKNOWN_ID = '100000000000000006';
 const RANDOM_FILE_PAYLOAD = { embeds: [], files: [] } as any;
 const FAKE_CLIENT = {
     user: { id: BOT_ID, displayAvatarURL: () => 'https://example.com/avatar.png' },
-} as unknown as ExtendedClient;
+} as unknown as Client;
 
 const mockRandomFileEmbed = vi.spyOn(EMBED_BUILDER.prototype, 'constructEmbedWithRandomFile');
 
