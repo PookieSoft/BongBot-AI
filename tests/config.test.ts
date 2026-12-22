@@ -4,7 +4,7 @@ import { readConfig, validateConfig } from '../src/config.js';
 describe('readConfig', () => {
     it('has both providers off, with default models, when nothing is set', () => {
         expect(readConfig({})).toEqual({
-            openai: { active: false, model: 'gpt-6-luna' },
+            openai: { active: false, model: 'gpt-6-luna', url: 'https://api.openai.com' },
             googleai: { active: false, model: 'gemini-3.1-flash-lite', imageModel: 'gemini-3.1-flash-image' },
         });
     });
@@ -14,20 +14,26 @@ describe('readConfig', () => {
             OPENAI_ACTIVE: 'true',
             OPENAI_API_KEY: 'openai_key',
             OPENAI_MODEL: 'openai-model',
+            OPENAI_URL: 'http://localhost:11434',
             GOOGLEAI_ACTIVE: 'true',
             GOOGLEAI_API_KEY: 'google_key',
             GOOGLEAI_MODEL: 'google-model',
             GOOGLEAI_IMAGE_MODEL: 'image-model',
         };
         expect(readConfig(env)).toEqual({
-            openai: { active: true, apiKey: 'openai_key', model: 'openai-model' },
+            openai: { active: true, apiKey: 'openai_key', model: 'openai-model', url: 'http://localhost:11434' },
             googleai: { active: true, apiKey: 'google_key', model: 'google-model', imageModel: 'image-model' },
         });
     });
 
-    it('uses the default models when they are left blank', () => {
-        const { openai, googleai } = readConfig({ OPENAI_MODEL: '', GOOGLEAI_MODEL: '', GOOGLEAI_IMAGE_MODEL: '' });
-        expect(openai.model).toBe('gpt-6-luna');
+    it('uses the defaults when settings are left blank', () => {
+        const { openai, googleai } = readConfig({
+            OPENAI_URL: '',
+            OPENAI_MODEL: '',
+            GOOGLEAI_MODEL: '',
+            GOOGLEAI_IMAGE_MODEL: '',
+        });
+        expect(openai).toMatchObject({ model: 'gpt-6-luna', url: 'https://api.openai.com' });
         expect(googleai).toMatchObject({ model: 'gemini-3.1-flash-lite', imageModel: 'gemini-3.1-flash-image' });
     });
 });
@@ -37,6 +43,11 @@ describe('validateConfig', () => {
         ['nothing is set', {}],
         ['the providers are left blank', { OPENAI_ACTIVE: '', GOOGLEAI_ACTIVE: '' }],
         ['inactive providers have no key', { OPENAI_ACTIVE: 'false', GOOGLEAI_ACTIVE: 'false' }],
+        ['OpenAI is inactive, whatever its URL', { OPENAI_URL: 'nonsense' }],
+        [
+            'OpenAI has its own URL',
+            { OPENAI_ACTIVE: 'true', OPENAI_API_KEY: 'key', OPENAI_URL: 'http://localhost:11434' },
+        ],
         ['an active provider has a key', { GOOGLEAI_ACTIVE: 'true', GOOGLEAI_API_KEY: 'key' }],
     ])('accepts the settings when %s', (_reason, env) => {
         expect(() => validateConfig(env)).not.toThrow();
@@ -52,6 +63,12 @@ describe('validateConfig', () => {
     it('rejects an active setting that is neither true nor false', () => {
         expect(() => validateConfig({ GOOGLEAI_ACTIVE: 'yes' })).toThrow(
             'GOOGLEAI_ACTIVE must be true or false, but is "yes"'
+        );
+    });
+
+    it.each(['nonsense', 'localhost:11434', 'https://'])('rejects "%s" as the OpenAI URL', (url) => {
+        expect(() => validateConfig({ OPENAI_ACTIVE: 'true', OPENAI_API_KEY: 'key', OPENAI_URL: url })).toThrow(
+            `OPENAI_URL must be a full http or https URL, but is "${url}"`
         );
     });
 

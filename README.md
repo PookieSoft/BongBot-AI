@@ -45,6 +45,7 @@ Use Docker for local development too.
 | `OPENAI_ACTIVE`        | ❌                    | `true` or `false`: use OpenAI (default `false`)                       |
 | `OPENAI_API_KEY`       | When OpenAI is active | OpenAI API key                                                        |
 | `OPENAI_MODEL`         | ❌                    | OpenAI model (default `gpt-6-luna`)                                   |
+| `OPENAI_URL`           | ❌                    | API address, without `/v1` (default `https://api.openai.com`)         |
 | `GOOGLEAI_ACTIVE`      | ❌                    | `true` or `false`: use Gemini (default `false`)                       |
 | `GOOGLEAI_API_KEY`     | When Gemini is active | Google AI API key                                                     |
 | `GOOGLEAI_MODEL`       | ❌                    | Gemini text model (default `gemini-3.1-flash-lite`)                   |
@@ -54,6 +55,21 @@ Use Docker for local development too.
 - OpenAI takes precedence if both providers are active.
 - With neither active, the bot replies that no AI service is active.
 - The standalone bot stops at startup if an active provider has no API key, or if an `ACTIVE` setting is not `true` or `false`.
+
+### Use an OpenAI-Compatible Service
+
+Set `OPENAI_URL` to use another service that copies OpenAI's chat completions API, such as Ollama:
+
+```ini
+OPENAI_ACTIVE=true
+OPENAI_URL=http://localhost:11434
+OPENAI_API_KEY=ollama
+OPENAI_MODEL=llama3.2
+```
+
+- Leave out the `/v1`: the bot adds `/v1/chat/completions` itself.
+- `OPENAI_API_KEY` must not be empty. If the service needs no key, use any value.
+- In Docker, `localhost` is the container itself. Use an address the container can reach.
 
 ### Check Which Models Your Key Can Use
 
@@ -119,12 +135,12 @@ Bots built on `@pookiesoft/bongbot-core` usually have this folder already.
 
 `chatbot.getData(model)` builds the command. Pass it one of these models:
 
-| Model     | Reads                                |
-| --------- | ------------------------------------ |
-| `gemini`  | `GOOGLEAI_API_KEY`, `GOOGLEAI_MODEL` |
-| `chatgpt` | `OPENAI_API_KEY`, `OPENAI_MODEL`     |
+| Model     | Reads                                          |
+| --------- | ---------------------------------------------- |
+| `gemini`  | `GOOGLEAI_API_KEY`, `GOOGLEAI_MODEL`           |
+| `chatgpt` | `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_URL` |
 
-Set those [environment variables](#environment-variables) before anyone uses `/chat`: they are read for each reply. To pass the settings in code instead, use `createGemini({ apiKey, model })` or `createChatGpt({ apiKey, model })`.
+Set those [environment variables](#environment-variables) before anyone uses `/chat`: they are read for each reply. To pass the settings in code instead, use `createGemini({ apiKey, model })` or `createChatGpt({ apiKey, model, url })`.
 
 Build the command once, as each one keeps its own chat history. Then send it to Discord with the rest of your commands:
 

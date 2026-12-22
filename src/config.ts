@@ -6,6 +6,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): AiConfig {
             active: env.OPENAI_ACTIVE === 'true',
             apiKey: env.OPENAI_API_KEY,
             model: env.OPENAI_MODEL || 'gpt-6-luna',
+            url: env.OPENAI_URL || 'https://api.openai.com',
         },
         googleai: {
             active: env.GOOGLEAI_ACTIVE === 'true',
@@ -18,6 +19,8 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): AiConfig {
 
 export function validateConfig(env: NodeJS.ProcessEnv = process.env) {
     const problems = PROVIDERS.flatMap((provider) => findProblem(provider, env) ?? []);
+    const { active, url } = readConfig(env).openai;
+    if (active && !isHttpUrl(url)) problems.push(`OPENAI_URL must be a full http or https URL, but is "${url}"`);
     if (problems.length > 0) throw new Error(`Invalid AI settings:\n  - ${problems.join('\n  - ')}`);
 }
 
@@ -28,8 +31,12 @@ function findProblem(provider: (typeof PROVIDERS)[number], env: NodeJS.ProcessEn
     if (!env[`${provider}_API_KEY`]) return `${provider}_API_KEY is required when ${provider}_ACTIVE=true`;
 }
 
+function isHttpUrl(url: string) {
+    return /^https?:\/\//.test(url) && URL.canParse(url);
+}
+
 export interface AiConfig {
-    openai: ProviderConfig;
+    openai: ProviderConfig & { url: string };
     googleai: ProviderConfig & { imageModel: string };
 }
 
