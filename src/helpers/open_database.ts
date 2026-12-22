@@ -48,7 +48,7 @@ function migrate(database: DatabaseSync) {
     if (version > MIGRATIONS.length) {
         throw new Error(`it is version ${version}, but this build supports up to ${MIGRATIONS.length}`);
     }
-    if (version === MIGRATIONS.length) return;
+    // runs even with nothing to migrate, to find out now if the file is read-only
     runTransaction(database, () => {
         for (const migration of MIGRATIONS.slice(version)) database.exec(migration);
         database.exec(`PRAGMA user_version = ${MIGRATIONS.length}`);

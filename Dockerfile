@@ -14,7 +14,7 @@ RUN --mount=type=secret,id=NODE_AUTH_TOKEN \
 
 RUN npm run build
 
-FROM gcr.io/distroless/nodejs24-debian13 AS release
+FROM gcr.io/distroless/nodejs24-debian13:nonroot AS release
 
 WORKDIR /app
 

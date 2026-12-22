@@ -7,6 +7,9 @@ Requires=docker.service
 ExecStartPre=-/usr/bin/docker stop bongbot-ai
 ExecStartPre=-/usr/bin/docker rm bongbot-ai
 ExecStartPre=/usr/bin/docker pull mirasi/bongbot-ai:latest
+# the container's user, 65532, must own its folders
+ExecStartPre=/usr/bin/mkdir -p /etc/bongbot/logs /etc/bongbot/ai-data
+ExecStartPre=/usr/bin/chown -R 65532:65532 /etc/bongbot/logs /etc/bongbot/ai-data
 
 ExecStart=/usr/bin/docker run \
   --name bongbot-ai \
