@@ -1,7 +1,8 @@
-import { AttachmentBuilder, SlashCommandBuilder, cleanContent } from 'discord.js';
+import { AttachmentBuilder, InteractionContextType, SlashCommandBuilder, cleanContent } from 'discord.js';
 import { EMBED_BUILDER, LOGGER } from '@pookiesoft/bongbot-core';
 import type {
     ChatInputCommandInteraction,
+    Guild,
     GuildMember,
     GuildTextBasedChannel,
     Message,
@@ -35,6 +36,7 @@ export class ChatCommand {
     readonly data = new SlashCommandBuilder()
         .setName('chat')
         .setDescription('Talk to BongBot!')
+        .setContexts(InteractionContextType.Guild)
         .addStringOption((option) =>
             option.setName('input').setDescription('Say something to BongBot!').setRequired(true)
         );
@@ -72,16 +74,15 @@ export class ChatCommand {
     }
 
     async execute(interaction: ChatInputCommandInteraction, client: ExtendedClient) {
-        if (!interaction.guildId) throw new Error('No server ID available');
+        const member = await fetchMember(interaction.guild, interaction.user.id);
         const input = await nameMentions(interaction.options.getString('input') ?? '', interaction.channel);
-        const member = await interaction.guild!.members.fetch(interaction.user.id);
         return await this.chat(input, interaction.user.id, member, interaction.channelId, client);
     }
 
     async executeLegacy(msg: Message, client: ExtendedClient) {
+        const member = await fetchMember(msg.guild, msg.author.id);
         const withoutBot = msg.content.replace(new RegExp(`<@!?${client.user!.id}>`, 'g'), '');
         const input = (await nameMentions(withoutBot, msg.channel)).trim();
-        const member = await msg.guild!.members.fetch(msg.author.id);
         return await this.chat(input, msg.author.id, member, msg.channelId, client);
     }
 
@@ -131,6 +132,11 @@ async function nameMentions(text: string, channel: TextBasedChannel | null) {
 
 async function lookUpUser(id: string, { guild, client }: GuildTextBasedChannel) {
     await guild.members.fetch(id).catch(() => client.users.fetch(id));
+}
+
+async function fetchMember(guild: Guild | null, userId: string) {
+    if (!guild) throw new Error('Chat only works in servers that the bot has joined');
+    return await guild.members.fetch(userId);
 }
 
 function shorten(reply: string) {
