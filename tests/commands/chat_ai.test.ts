@@ -332,6 +332,24 @@ describe('chat command', () => {
             );
         });
 
+        it('still replies when the logger cannot start, e.g. without a logs folder', async () => {
+            class BrokenLogger {
+                constructor() {
+                    throw new Error('unable to open database file');
+                }
+            }
+            LOGGER.register('broken', BrokenLogger as any);
+            vi.stubEnv('DEFAULT_LOGGER', 'broken');
+            vi.spyOn(console, 'warn').mockReturnValue();
+            const logToConsole = vi.spyOn(console, 'error').mockReturnValue();
+            const error = new Error('model failed');
+            const model = createModel();
+            vi.spyOn(model, 'reply').mockRejectedValue(error);
+
+            expect(await chatbot.getData(model).execute(createInteraction(), FAKE_CLIENT)).toBe(RANDOM_FILE_PAYLOAD);
+            expect(logToConsole).toHaveBeenCalledExactlyOnceWith(expect.any(String), error);
+        });
+
         it('does not generate an image', async () => {
             const generateImage = vi.fn(async () => Buffer.from('image'));
             const model = createModel();
