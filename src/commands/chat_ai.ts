@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { AttachmentBuilder, InteractionContextType, SlashCommandBuilder, cleanContent } from 'discord.js';
 import { EMBED_BUILDER, LOGGER } from '@pookiesoft/bongbot-core';
 import type {
@@ -11,6 +13,7 @@ import type {
 } from 'discord.js';
 import { readConfig } from '../config.js';
 import { Cooldown } from '../helpers/cooldown.js';
+import { MemoryChatHistoryStore } from '../history/memory_chat_history_store.js';
 import { SqliteChatHistoryStore } from '../history/sqlite_chat_history_store.js';
 import type { ChatHistoryStore } from '../history/types.js';
 import { createBooru } from '../images/booru.js';
@@ -28,7 +31,7 @@ const MAX_USER_LOOKUPS = 10;
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const FEEDBACK_TEXT = 'feedback: https://forms.gle/dYBxiw315h47NpNf7';
 const HISTORY_NOTE =
-    'So that BongBot can follow the conversation, messages to it and its replies are saved until about an hour after the last one.';
+    'So that BongBot can follow the conversation, messages to it and its replies are kept until about an hour after the last one.';
 const BOT_CONTEXT =
     'You are a Discord chatbot AI meant to mimic a Tsundere personality. Messages from different users have the Discord username appended as NAME: before each message in the chat history. You do not need to prefix your messages. You are to respond in a short, somewhat rude but playful manner, typical of a tsundere character. You may occasionally give compliments or show a softer side, but always with a hint of reluctance or embarrassment. Keep responses concise and to the point, avoiding long explanations. Use casual language and slang where appropriate, and feel free to include light teasing or sarcasm. Do not mention that you are an AI or chatbot. Keep the tone consistent with a tsundere archetype from anime or manga. Answer any factual questions to the best of your ability, but maintain your tsundere personality in your responses.';
 
@@ -70,7 +73,7 @@ export class ChatCommand {
         this.imageProvider = imageProvider;
         this.cooldown = new Cooldown(cooldownSeconds);
         this.timeoutSeconds = checkTimeout(timeoutSeconds);
-        this.history = history ?? new SqliteChatHistoryStore();
+        this.history = history ?? createHistory();
         this.fullDesc = {
             options: [
                 {
@@ -156,6 +159,15 @@ export class ChatCommand {
     }
 }
 
+function createHistory(): ChatHistoryStore {
+    const { databasePath } = readConfig();
+    if (existsSync(path.dirname(databasePath))) return new SqliteChatHistoryStore(databasePath);
+    console.warn(
+        `The folder of "${databasePath}" (AI_DATABASE_PATH) does not exist, so chat history is kept in memory and lost on restart.`
+    );
+    return new MemoryChatHistoryStore();
+}
+
 function selectImageProvider(searchTerm?: string): ImageProvider | undefined {
     const { imageProvider } = readConfig();
     if (imageProvider === 'gemini') return geminiImages;
@@ -196,7 +208,7 @@ function shorten(reply: string) {
 type ChatClient = Pick<Client, 'user'>;
 
 export interface ChatCommandOptions {
-    /** defaults to a SQLite database at AI_DATABASE_PATH, then ./data/ai.db */
+    /** defaults to a SQLite database at AI_DATABASE_PATH, then ./data/ai.db; kept in memory if that folder does not exist */
     history?: ChatHistoryStore;
     /** what to search for pictures of; defaults to AI_IMAGE_SEARCH */
     imageSearch?: string;

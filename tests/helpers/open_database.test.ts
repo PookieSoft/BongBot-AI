@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { openDatabase } from '../../src/helpers/open_database.js';
 import { createTemporaryFolder } from '../mocks/temporary_folder.js';
 
 describe('openDatabase', () => {
-    it('creates the file and its folder, with the tables in place', () => {
-        const file = path.join(createTemporaryFolder(), 'new', 'folder', 'ai.db');
+    it('creates the file, with the tables in place', () => {
+        const file = path.join(createTemporaryFolder(), 'ai.db');
         const database = openDatabase(file);
         expect(existsSync(file)).toBe(true);
         expect(database.prepare('SELECT * FROM messages').all()).toEqual([]);
@@ -47,11 +47,11 @@ describe('openDatabase', () => {
         database.close();
     });
 
-    it('says which path is wrong when it cannot be opened', () => {
-        const folder = createTemporaryFolder();
-        writeFileSync(path.join(folder, 'file'), '');
-        const file = path.join(folder, 'file', 'ai.db');
+    it('says which path is wrong when its folder is missing, and does not create it', () => {
+        const folder = path.join(createTemporaryFolder(), 'missing');
+        const file = path.join(folder, 'ai.db');
         expect(() => openDatabase(file)).toThrow(`Cannot open the AI database at "${file}" (AI_DATABASE_PATH)`);
+        expect(existsSync(folder)).toBe(false);
     });
 });
 

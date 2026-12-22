@@ -136,9 +136,9 @@ Set `AI_IMAGE_PROVIDER=gemini` to have Gemini draw a new picture for each reply,
 
 Conversations are saved in a SQLite database at `AI_DATABASE_PATH` (`/app/data/ai.db` in the container), so they survive restarts.
 
-**Mount `/app/data` as a volume, or history is lost when the container is replaced.**
+**Mount `/app/data` as a volume.** Without that folder, the bot warns at startup and keeps history in memory, so a restart loses it.
 
-- **Users' messages are written to disk,** with their display names. They are not encrypted. `/help` says that they are saved.
+- **Users' messages are written to disk,** with their display names. They are not encrypted. `/help` says that they are kept.
 - **Forgotten messages are deleted from the file,** not just hidden. The bot checks every minute, and when it starts. Backups keep their own copies.
 - The database updates itself when a new version of the bot needs it to. The bot stops at startup if the database comes from a newer version, or cannot be opened.
 - Do not share the file between bots.
@@ -200,7 +200,7 @@ Set those [environment variables](#environment-variables) before anyone uses `/c
 
 Build the command once, as each one keeps its own cooldowns. To set the cooldown or timeout in code, use `chatbot.getData(gemini, { cooldownSeconds: 30, timeoutSeconds: 60 })`.
 
-[Chat history](#chat-history) is saved in `./data/ai.db`, relative to your bot's working directory. Keep that folder on a volume if your bot runs in a container. To change where it goes, set `AI_DATABASE_PATH` before you build the command, or pass a store:
+[Chat history](#chat-history) is saved in `./data/ai.db`, relative to your bot's working directory. Create that folder, on a volume if your bot runs in a container. Without it, history is kept in memory and lost on restart. To change where it goes, set `AI_DATABASE_PATH` before you build the command, or pass a store:
 
 - `{ history: new SqliteChatHistoryStore('/path/to/ai.db') }` uses another file.
 - `{ history: new MemoryChatHistoryStore() }` writes nothing to disk, and forgets everything on restart.

@@ -1,5 +1,3 @@
-import { mkdirSync } from 'node:fs';
-import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 /** to change the tables, add a migration: the number of migrations run is saved as the database's version */
@@ -16,11 +14,10 @@ const MIGRATIONS = [
 /** how long to wait while another program, such as a backup, uses the file */
 const BUSY_TIMEOUT_MS = 1_000;
 
-/** creates the database if there is none, and brings its tables up to date */
+/** creates the database if there is none, but not its folder, and brings its tables up to date */
 export function openDatabase(databasePath: string) {
     let database: DatabaseSync | undefined;
     try {
-        mkdirSync(path.dirname(databasePath), { recursive: true });
         database = new DatabaseSync(databasePath, { timeout: BUSY_TIMEOUT_MS });
         // overwrites deleted messages, which SQLite may otherwise leave readable in the file
         database.exec('PRAGMA secure_delete = ON');
