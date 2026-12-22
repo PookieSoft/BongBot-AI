@@ -194,6 +194,7 @@ await client.login(process.env.DISCORD_TOKEN);
 ```
 
 - **When the model fails or takes over 30 seconds, `execute` returns a friendly reply** and logs the full error. Users never see the provider's own message.
+- **Errors are logged to `./logs/<date>.db`,** a SQLite file. Create a `logs` folder in your bot's working directory to keep them. Without one, they go to the console.
 - `execute` still throws for other problems, such as `/chat` used outside a server, so catch errors as above. Bots started with `@pookiesoft/bongbot-core` already do this.
 - The cast is only for TypeScript. The command reads just `client.user`, so a plain discord.js `Client` works at runtime.
 

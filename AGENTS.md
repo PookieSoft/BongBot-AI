@@ -58,13 +58,14 @@ The rules in this file are specific to this project and take precedence over the
     - `commands/` - Slash commands
         - `build_commands.ts` - Builds the command list passed to bongbot-core
         - `chat_ai.ts` - The `/chat` command: `getData(model, options)` returns a `ChatCommand` with its own model and history
-    - `helpers/cooldown.ts` - The per-user chat cooldown
+    - `helpers/` - The per-user chat cooldown (`cooldown.ts`) and the console fallback for logging (`ensure_logger.ts`)
     - `history/` - `ChatHistoryStore` contract (`types.ts`) and the in-memory store
     - `models/` - `AiModel` contract (`types.ts`) and the `chatgpt` and `gemini` models
         - `model_failure.ts` - The model timeout, and what users are told when a model fails
         - `select_model.ts` - Picks the standalone bot's model from the environment
 - `tests/` - Test files, mirroring the `src/` layout
     - `setup.ts` - MSW lifecycle and a silent logger, so tests never write to `logs/`
+    - `mocks/loggers.ts` - Silent and broken loggers
     - `mocks/server.ts` - MSW server and default OpenAI and Gemini handlers
 - `daemons/` - systemd units for production and per-branch dev deployments
 - `logs/` - Runtime logs (in `.gitignore`, never commit)

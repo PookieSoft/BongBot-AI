@@ -7,6 +7,7 @@ import type { ChatInputCommandInteraction, Message } from 'discord.js';
 import chatbot, { ChatCommand } from '../../src/commands/chat_ai.js';
 import type { ChatHistoryStore } from '../../src/history/types.js';
 import type { AiModel, ChatRequest } from '../../src/models/types.js';
+import { BrokenLogger, SilentLogger, useLogger } from '../mocks/loggers.js';
 
 const SERVER_ID = 'server_id';
 const CHANNEL_ID = 'channel_id';
@@ -330,6 +331,37 @@ describe('chat command', () => {
             expect(logError).toHaveBeenCalledExactlyOnceWith(
                 expect.objectContaining({ message: 'No reply within 30 seconds' })
             );
+        });
+
+        it('still replies when the logger cannot start', async () => {
+            const logToConsole = vi.spyOn(console, 'error').mockReturnValue();
+            vi.spyOn(console, 'warn').mockReturnValue();
+            const error = new Error('model failed');
+            const model = createModel();
+            vi.spyOn(model, 'reply').mockRejectedValue(error);
+            useLogger(BrokenLogger);
+
+            const reply = await chatbot.getData(model).execute(createInteraction(), FAKE_CLIENT);
+            useLogger(SilentLogger);
+
+            expect(reply).toBe(RANDOM_FILE_PAYLOAD);
+            expect(logToConsole).toHaveBeenCalledExactlyOnceWith(error);
+        });
+
+        it('has a working logger before it calls the model, which may log too', async () => {
+            vi.spyOn(console, 'warn').mockReturnValue();
+            const model = createModel();
+            vi.spyOn(model, 'reply').mockImplementation(async () => {
+                LOGGER.default.debug('from the model');
+                return 'reply';
+            });
+            vi.spyOn(console, 'debug').mockReturnValue();
+            useLogger(BrokenLogger);
+
+            await chatbot.getData(model).execute(createInteraction(), FAKE_CLIENT);
+            useLogger(SilentLogger);
+
+            expect(mockRandomFileEmbed).toHaveBeenCalledExactlyOnceWith('reply');
         });
 
         it('does not generate an image', async () => {

@@ -10,6 +10,7 @@ import type {
 import type { ExtendedClient } from '@pookiesoft/bongbot-core';
 import { readConfig } from '../config.js';
 import { Cooldown } from '../helpers/cooldown.js';
+import { ensureLogger } from '../helpers/ensure_logger.js';
 import { MemoryChatHistoryStore } from '../history/memory_chat_history_store.js';
 import type { ChatHistoryStore } from '../history/types.js';
 import { getFailureReply, withTimeout } from '../models/model_failure.js';
@@ -94,6 +95,7 @@ export class ChatCommand {
         }
         const message: ChatMessage = { role: 'user', content: `${authorName}: ${input}` };
         const history = await this.history.get(channelId);
+        ensureLogger();
         let text: string;
         try {
             text = shorten(await withTimeout(this.model.reply({ context: BOT_CONTEXT, history, message })));
