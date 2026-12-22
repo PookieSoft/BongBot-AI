@@ -45,6 +45,12 @@ describe('gemini', () => {
         await expect(gemini.reply(REQUEST)).rejects.toThrow('503');
     });
 
+    it('throws when Google blocks the prompt', async () => {
+        const blocked = { promptFeedback: { blockReason: 'PROHIBITED_CONTENT' } };
+        server.use(http.post(modelUrl('env-model'), () => HttpResponse.json(blocked)));
+        await expect(gemini.reply(REQUEST)).rejects.toThrow();
+    });
+
     it('throws when the reply has no text', async () => {
         server.use(http.post(modelUrl('env-model'), () => HttpResponse.json(geminiReply([{ text: '' }]))));
         await expect(gemini.reply(REQUEST)).rejects.toThrow('No response from AI - potentially malicious prompt?');
