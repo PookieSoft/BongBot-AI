@@ -5,7 +5,7 @@ name: PR CI & Test
 on:
     pull_request:
         types: [opened, synchronize]
-        branches: [main]
+        branches: [main, v1.0]
 
 permissions:
     checks: write
