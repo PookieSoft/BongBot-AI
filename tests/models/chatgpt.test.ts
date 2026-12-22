@@ -66,6 +66,18 @@ describe('chatgpt', () => {
         await expect(chatgpt.reply(REQUEST)).rejects.toThrow('Network response was not ok: 500');
     });
 
+    it('gives its error the HTTP status', async () => {
+        server.use(http.post(OPENAI_URL, () => new HttpResponse('no credit', { status: 429 })));
+        await expect(chatgpt.reply(REQUEST)).rejects.toMatchObject({ status: 429 });
+    });
+
+    it('passes on a network failure, which has no status', async () => {
+        server.use(http.post(OPENAI_URL, () => HttpResponse.error()));
+        const error = await chatgpt.reply(REQUEST).catch((error) => error);
+        expect(error).toBeInstanceOf(TypeError);
+        expect(error).not.toHaveProperty('status');
+    });
+
     it('throws when the reply has no text', async () => {
         server.use(http.post(OPENAI_URL, () => HttpResponse.json({ choices: [{ message: { content: null } }] })));
         await expect(chatgpt.reply(REQUEST)).rejects.toThrow('No response from AI');
