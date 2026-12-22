@@ -1,12 +1,19 @@
 import { AttachmentBuilder, SlashCommandBuilder, cleanContent } from 'discord.js';
 import { EMBED_BUILDER, LOGGER } from '@pookiesoft/bongbot-core';
-import type { ChatInputCommandInteraction, GuildMember, Message } from 'discord.js';
+import type {
+    ChatInputCommandInteraction,
+    GuildMember,
+    GuildTextBasedChannel,
+    Message,
+    TextBasedChannel,
+} from 'discord.js';
 import type { ExtendedClient } from '@pookiesoft/bongbot-core';
 import { MemoryChatHistoryStore } from '../history/memory_chat_history_store.js';
 import type { ChatHistoryStore } from '../history/types.js';
 import { getFailureReply, withTimeout } from '../models/model_failure.js';
 import type { AiModel, ChatMessage } from '../models/types.js';
 
+const MAX_USER_LOOKUPS = 10;
 const IMAGE_NAME = 'tsundere.png';
 const FOOTER_TEXT = 'Images and text are AI generated. feedback: https://forms.gle/dYBxiw315h47NpNf7';
 const BOT_CONTEXT =
@@ -51,19 +58,19 @@ export class ChatCommand {
 
     async execute(interaction: ChatInputCommandInteraction, client: ExtendedClient) {
         if (!interaction.guildId) throw new Error('No server ID available');
-        const input = interaction.options.getString('input');
+        const input = await nameMentions(interaction.options.getString('input') ?? '', interaction.channel);
         const member = await interaction.guild!.members.fetch(interaction.user.id);
         return await this.chat(input, member, interaction.channelId, client);
     }
 
     async executeLegacy(msg: Message, client: ExtendedClient) {
         const withoutBot = msg.content.replace(new RegExp(`<@!?${client.user!.id}>`, 'g'), '');
-        const input = cleanContent(withoutBot, msg.channel).trim();
+        const input = (await nameMentions(withoutBot, msg.channel)).trim();
         const member = await msg.guild!.members.fetch(msg.author.id);
         return await this.chat(input, member, msg.channelId, client);
     }
 
-    private async chat(input: string | null, member: GuildMember, channelId: string, client: ExtendedClient) {
+    private async chat(input: string, member: GuildMember, channelId: string, client: ExtendedClient) {
         const authorName = member.nickname ?? member.user.globalName;
         if (!input) throw new Error('No input provided');
         if (!authorName) throw new Error('No author ID available');
@@ -93,6 +100,21 @@ export class ChatCommand {
             return await new EMBED_BUILDER().constructEmbedWithRandomFile(text);
         }
     }
+}
+
+/** replaces mention codes such as `<@123>` with names such as `@Bob` */
+async function nameMentions(text: string, channel: TextBasedChannel | null) {
+    if (!channel) return text;
+    const userIds = new Set(Array.from(text.matchAll(/<@!?(\d+)>/g), ([, id]) => id));
+    // cleanContent only knows users that discord.js has already cached
+    await Promise.allSettled(
+        [...userIds].slice(0, MAX_USER_LOOKUPS).map((id) => lookUpUser(id, channel as GuildTextBasedChannel))
+    );
+    return cleanContent(text, channel);
+}
+
+async function lookUpUser(id: string, { guild, client }: GuildTextBasedChannel) {
+    await guild.members.fetch(id).catch(() => client.users.fetch(id));
 }
 
 export interface ChatCommandOptions {

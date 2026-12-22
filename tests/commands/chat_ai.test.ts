@@ -15,6 +15,7 @@ const BOB_ID = '100000000000000002';
 const STRANGER_ID = '100000000000000003';
 const ROLE_ID = '100000000000000004';
 const OTHER_CHANNEL_ID = '100000000000000005';
+const UNKNOWN_ID = '100000000000000006';
 const RANDOM_FILE_PAYLOAD = { embeds: [], files: [] } as any;
 const FAKE_CLIENT = {
     user: { id: BOT_ID, displayAvatarURL: () => 'https://example.com/avatar.png' },
@@ -76,6 +77,39 @@ describe('chat command', () => {
         const model = createModel();
         await chatbot.getData(model).executeLegacy(createMessage(content), FAKE_CLIENT);
         expect(model.requests[0].message.content).toBe(`Nick: ${expected}`);
+    });
+
+    describe('mentions in /chat', () => {
+        it.each([
+            [
+                'names a user by their server nickname',
+                `is <@${BOB_ID}> or <@!${BOB_ID}> nice?`,
+                'is @Bob or @Bob nice?',
+            ],
+            ['names a user who is not in the server', `hug <@${STRANGER_ID}>`, 'hug @Stranger'],
+            ['names the bot', `is <@${BOT_ID}> nice?`, 'is @BongBot nice?'],
+            ['names roles and channels', `tell <@&${ROLE_ID}> in <#${OTHER_CHANNEL_ID}>`, 'tell @Mods in #general'],
+            ['leaves the code of an unknown user', `hug <@${UNKNOWN_ID}>`, `hug <@${UNKNOWN_ID}>`],
+        ])('%s', async (_description, input, expected) => {
+            const model = createModel();
+            await chatbot.getData(model).execute(createInteraction({ input }), FAKE_CLIENT);
+            expect(model.requests[0].message.content).toBe(`Nick: ${expected}`);
+        });
+
+        it('leaves the codes when the channel is not available', async () => {
+            const model = createModel();
+            const input = `hug <@${BOB_ID}>`;
+            await chatbot.getData(model).execute(createInteraction({ input, channel: null }), FAKE_CLIENT);
+            expect(model.requests[0].message.content).toBe(`Nick: ${input}`);
+        });
+
+        it('looks up at most 10 users', async () => {
+            const channel = createChannel();
+            const lookUp = vi.spyOn(channel.guild.members, 'fetch');
+            const input = Array.from({ length: 11 }, (_, i) => `<@${BigInt(UNKNOWN_ID) + BigInt(i)}>`).join(' ');
+            await chatbot.getData(createModel()).execute(createInteraction({ input, channel }), FAKE_CLIENT);
+            expect(lookUp).toHaveBeenCalledTimes(10);
+        });
     });
 
     it('uses the global name when there is no nickname', async () => {
@@ -283,38 +317,58 @@ function createInteraction({
     guildId = SERVER_ID,
     channelId = CHANNEL_ID,
     member = { nickname: 'Nick' },
+    channel = createChannel(),
 }: InteractionOptions = {}) {
     return {
         options: { getString: () => input },
         user: { id: 'user_id' },
         guildId,
         channelId,
+        channel,
         guild: { members: { fetch: async () => member } },
     } as unknown as ChatInputCommandInteraction;
 }
 
 function createMessage(content: string, member: object = { nickname: 'Nick' }, channelId = CHANNEL_ID) {
-    const guild = {
-        id: SERVER_ID,
-        members: { fetch: async () => member, cache: new Map([[BOB_ID, { displayName: 'Bob' }]]) },
-        roles: { cache: new Map([[ROLE_ID, { name: 'Mods' }]]) },
-    };
-    const client = {
-        users: { cache: new Map([[STRANGER_ID, { displayName: 'Stranger' }]]) },
-        channels: { cache: new Map([[OTHER_CHANNEL_ID, { name: 'general' }]]) },
-    };
     return {
         content,
         author: { id: 'user_id' },
         channelId,
-        channel: { type: ChannelType.GuildText, guild, client },
-        guild,
+        channel: createChannel(),
+        guild: { id: SERVER_ID, members: { fetch: async () => member } },
     } as unknown as Message;
+}
+
+/** like Discord's caches, users are only known once fetched */
+function createChannel() {
+    return {
+        type: ChannelType.GuildText,
+        guild: {
+            members: createCache({ [BOT_ID]: { displayName: 'BongBot' }, [BOB_ID]: { displayName: 'Bob' } }),
+            roles: { cache: new Map([[ROLE_ID, { name: 'Mods' }]]) },
+        },
+        client: {
+            users: createCache({ [STRANGER_ID]: { displayName: 'Stranger' } }),
+            channels: { cache: new Map([[OTHER_CHANNEL_ID, { name: 'general' }]]) },
+        },
+    };
+}
+
+function createCache(known: Record<string, { displayName: string }>) {
+    const cache = new Map<string, { displayName: string }>();
+    return {
+        cache,
+        async fetch(id: string) {
+            if (!known[id]) throw new Error('Unknown');
+            cache.set(id, known[id]);
+        },
+    };
 }
 
 interface InteractionOptions {
     input?: string | null;
     guildId?: string | null;
     channelId?: string;
+    channel?: ReturnType<typeof createChannel> | null;
     member?: object;
 }
