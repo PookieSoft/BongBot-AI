@@ -1,0 +1,24 @@
+name: Create Release and Deploy BongBot-AI
+
+# Thin caller for PookieSoft/workflows release.
+
+on:
+    push:
+        branches: [main]
+
+permissions:
+    contents: write
+    pull-requests: read
+    packages: write
+
+jobs:
+    release:
+        uses: PookieSoft/workflows/.github/workflows/release.yml@v1
+        with:
+            runtime: node
+            build-docker: true
+            docker-image-name: bongbot-ai
+            publish-package: true
+            codecov-slug: PookieSoft/BongBot-AI
+            environment: Prod
+        secrets: inherit

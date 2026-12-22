@@ -1,0 +1,43 @@
+{
+    "name": "@pookiesoft/bongbot-ai",
+    "version": "0.1.0",
+    "description": "BongBot AI chatbot command module",
+    "main": "./dist/index.js",
+    "type": "module",
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "import": "./dist/index.js"
+        }
+    },
+    "files": [
+        "dist",
+        "!dist/standalone.*"
+    ],
+    "publishConfig": {
+        "registry": "https://npm.pkg.github.com"
+    },
+    "scripts": {
+        "build": "node esbuild.config.mjs",
+        "build:lib": "node esbuild.config.mjs --lib && npx tsc --emitDeclarationOnly",
+        "prepublishOnly": "npm run build:lib",
+        "build-dev": "docker build --secret id=NODE_AUTH_TOKEN,env=NODE_AUTH_TOKEN -t bongbot-ai . && docker run --rm --env-file .env --volume ./logs:/app/logs bongbot-ai",
+        "test": "vitest run --silent",
+        "format": "prettier --write .",
+        "format:check": "prettier --check ."
+    },
+    "peerDependencies": {
+        "discord.js": "^14.26.3"
+    },
+    "devDependencies": {
+        "@google/generative-ai": "^0.24.1",
+        "@pookiesoft/bongbot-core": "^1.8.2",
+        "@vitest/coverage-v8": "^5.1.2",
+        "discord.js": "^14.28.1",
+        "esbuild": "^0.28.0",
+        "msw": "^3.0.12",
+        "prettier": "^3.10.3",
+        "typescript": "^7.1.2",
+        "vitest": "^5.1.2"
+    }
+}

@@ -1,0 +1,27 @@
+name: PR CI & Test
+
+# Thin caller for PookieSoft/workflows pr-ci.
+
+on:
+    pull_request:
+        types: [opened, synchronize]
+        branches: [main]
+
+permissions:
+    checks: write
+    pull-requests: write
+    packages: read
+
+jobs:
+    ci:
+        uses: PookieSoft/workflows/.github/workflows/pr-ci.yml@v1
+        with:
+            runtime: node
+            build-docker: true
+            smoke-test: true
+            ssh-deploy: true
+            docker-image-name: bongbot-ai-develop
+            service-name-prefix: bongbot-ai-develop
+            coverage-comment: true
+            environment: Dev
+        secrets: inherit
