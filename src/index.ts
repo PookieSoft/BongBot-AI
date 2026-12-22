@@ -1,7 +1,9 @@
 export { default as chatbot, ChatCommand } from './commands/chat_ai.js';
 export type { ChatCommandOptions } from './commands/chat_ai.js';
 export type { ChatHistoryStore } from './history/types.js';
-export type { FoundImage, ImageProvider } from './images/types.js';
+export { createGeminiImages, geminiImages } from './images/gemini_images.js';
+export type { GeminiImagesOptions } from './images/gemini_images.js';
+export type { FoundImage, ImageProvider, ImageRequest } from './images/types.js';
 export { chatgpt, createChatGpt } from './models/chatgpt.js';
 export type { ChatGptOptions } from './models/chatgpt.js';
 export { createGemini, gemini } from './models/gemini.js';

@@ -3,10 +3,12 @@ import { randomUUID } from 'node:crypto';
 import { ChannelType, Client, GuildMember, InteractionContextType } from 'discord.js';
 import { EMBED_BUILDER, LOGGER } from '@pookiesoft/bongbot-core';
 import type { ChatInputCommandInteraction, Message } from 'discord.js';
+import { http, HttpResponse } from 'msw';
 import chatbot, { ChatCommand } from '../../src/commands/chat_ai.js';
 import type { ChatHistoryStore } from '../../src/history/types.js';
-import type { FoundImage, ImageProvider } from '../../src/images/types.js';
+import type { FoundImage, ImageProvider, ImageRequest } from '../../src/images/types.js';
 import type { AiModel, ChatRequest } from '../../src/models/types.js';
+import { GEMINI_IMAGE_URL, geminiReply, server } from '../mocks/server.js';
 
 const SERVER_ID = 'server_id';
 const CHANNEL_ID = 'channel_id';
@@ -425,7 +427,11 @@ describe('chat command', () => {
 
             const { embeds, files } = (await chat.execute(createInteraction(), FAKE_CLIENT)) as any;
 
-            expect(imageProvider.find).toHaveBeenCalledExactlyOnceWith('tsundere');
+            expect(imageProvider.find).toHaveBeenCalledExactlyOnceWith({
+                searchTerm: 'tsundere',
+                reply: 'reply 1',
+                signal: expect.any(AbortSignal),
+            });
             expect(embeds[0].toJSON()).toEqual({
                 author: { name: 'Picture from Safebooru', url: 'https://safebooru.org/1' },
                 description: '### reply 1',
@@ -449,21 +455,60 @@ describe('chat command', () => {
             const imageProvider = createImageProvider(IMAGE);
             const chat = chatbot.getData(createModel(), { imageSearch, imageProvider });
             await chat.execute(createInteraction(), FAKE_CLIENT);
-            expect(imageProvider.find).toHaveBeenCalledExactlyOnceWith('tsundere');
+            expect(imageProvider.find).toHaveBeenCalledExactlyOnceWith({
+                searchTerm: 'tsundere',
+                reply: 'reply 1',
+                signal: expect.any(AbortSignal),
+            });
         });
 
         it('warns when it is built without a search term, and shows bundled pictures', async () => {
             vi.stubEnv('AI_IMAGE_SEARCH', '');
-            const imageProvider = createImageProvider(IMAGE);
-            const chat = chatbot.getData(createModel(), { imageProvider });
+            const chat = chatbot.getData(createModel());
             expect(warn).toHaveBeenCalledExactlyOnceWith(
                 'AI_IMAGE_SEARCH (or imageSearch) is not set, so chat replies will show bundled pictures.'
             );
-
             expect(await chat.execute(createInteraction(), FAKE_CLIENT)).toBe(RANDOM_FILE_PAYLOAD);
-
-            expect(imageProvider.find).not.toHaveBeenCalled();
             expect(mockRandomFileEmbed).toHaveBeenCalledExactlyOnceWith('reply 1');
+        });
+
+        it('does not need a search term when it is given a provider', async () => {
+            const imageProvider = createImageProvider(IMAGE);
+            await chatbot.getData(createModel(), { imageProvider }).execute(createInteraction(), FAKE_CLIENT);
+            expect(imageProvider.find.mock.calls[0][0].searchTerm).toBeUndefined();
+            expect(mockRandomFileEmbed).not.toHaveBeenCalled();
+            expect(warn).not.toHaveBeenCalled();
+        });
+
+        it('logs it when a provider without a search term finds nothing', async () => {
+            const imageProvider = { find: async () => null };
+            await chatbot.getData(createModel(), { imageProvider }).execute(createInteraction(), FAKE_CLIENT);
+            expect(logError).toHaveBeenCalledExactlyOnceWith(
+                expect.objectContaining({ message: 'No picture found (search term: none)' })
+            );
+        });
+
+        it('generates pictures with Gemini when chosen, and says so', async () => {
+            vi.stubEnv('AI_IMAGE_PROVIDER', 'gemini');
+            vi.stubEnv('GOOGLEAI_API_KEY', 'key');
+            const inlineData = { mimeType: 'image/png', data: btoa('picture') };
+            server.use(http.post(GEMINI_IMAGE_URL, () => HttpResponse.json(geminiReply([{ inlineData }]))));
+
+            const { embeds, files } = (await chatbot
+                .getData(createModel())
+                .execute(createInteraction(), FAKE_CLIENT)) as any;
+
+            expect(files[0].attachment.toString()).toBe('picture');
+            expect(embeds[0].toJSON().footer.text).toMatch(/^Images and text are AI generated/);
+            expect(embeds[0].toJSON()).not.toHaveProperty('author');
+            expect(warn).not.toHaveBeenCalled();
+        });
+
+        it('refuses an unknown provider', () => {
+            vi.stubEnv('AI_IMAGE_PROVIDER', 'nonsense');
+            expect(() => chatbot.getData(createModel())).toThrow(
+                'AI_IMAGE_PROVIDER must be booru or gemini, but is "nonsense"'
+            );
         });
 
         it('searches a booru by default, and refuses a bad search term when it is built', () => {
@@ -479,7 +524,7 @@ describe('chat command', () => {
 
         it.each([
             ['the search fails', async () => Promise.reject(new Error('site is down')), 'site is down'],
-            ['nothing is found', async () => null, 'No picture found for "tsundere"'],
+            ['nothing is found', async () => null, 'No picture found (search term: tsundere)'],
             [
                 'the picture is too large for Discord',
                 async () => ({ ...IMAGE, data: Buffer.alloc(10 * 1024 * 1024 + 1) }),
@@ -536,7 +581,7 @@ function createModel() {
 }
 
 function createImageProvider(image: FoundImage) {
-    return { find: vi.fn(async (_searchTerm: string) => image) } satisfies ImageProvider;
+    return { find: vi.fn(async (_request: ImageRequest) => image) } satisfies ImageProvider;
 }
 
 function createInteraction({

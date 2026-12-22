@@ -11,7 +11,7 @@ describe('createBooru', () => {
         const searches = mockSearch(SAFEBOORU_URL, [createPost('safebooru.org')]);
         mockPicture('https://safebooru.org/images/1.png');
 
-        const image = await createBooru({}).find('smug cat_ears');
+        const image = await createBooru({}).find(createRequest('smug cat_ears'));
 
         expect(searches).toEqual(['smug cat_ears -ai-generated']);
         expect(image!.data.toString()).toBe('picture');
@@ -24,38 +24,40 @@ describe('createBooru', () => {
 
     it('returns nothing when no picture matches', async () => {
         mockSearch(SAFEBOORU_URL, []);
-        expect(await createBooru({}).find('tsundere')).toBeNull();
+        expect(await createBooru({}).find(createRequest('tsundere'))).toBeNull();
     });
 
     it('throws when the search fails', async () => {
         server.use(http.get(SAFEBOORU_URL, () => new HttpResponse('down', { status: 503 })));
-        await expect(createBooru({}).find('tsundere')).rejects.toThrow('Safebooru is unavailable');
+        await expect(createBooru({}).find(createRequest('tsundere'))).rejects.toThrow('Safebooru is unavailable');
     });
 
     it('throws when the picture cannot be downloaded', async () => {
         mockSearch(SAFEBOORU_URL, [createPost('safebooru.org')]);
         server.use(http.get('https://safebooru.org/images/1.png', () => new HttpResponse('gone', { status: 404 })));
-        await expect(createBooru({}).find('tsundere')).rejects.toThrow('could not deliver the image');
+        await expect(createBooru({}).find(createRequest('tsundere'))).rejects.toThrow('could not deliver the image');
     });
 
     it('tries again after a network failure', async () => {
         server.use(http.get(SAFEBOORU_URL, () => HttpResponse.json([])));
         server.use(http.get(SAFEBOORU_URL, () => HttpResponse.error(), { once: true }));
-        expect(await createBooru({}).find('tsundere')).toBeNull();
+        expect(await createBooru({}).find(createRequest('tsundere'))).toBeNull();
     });
 
     it("uses Booru's own settings", async () => {
         const searches = mockSearch(GELBOORU_URL, { post: [createPost('gelbooru.com')] });
         mockPicture('https://gelbooru.com/images/1.png');
-        const image = await createBooru({ IMAGE_PROVIDER: 'gelbooru', ALLOW_AI_IMAGES: 'true' }).find('tsundere');
+        const image = await createBooru({ IMAGE_PROVIDER: 'gelbooru', ALLOW_AI_IMAGES: 'true' }).find(
+            createRequest('tsundere')
+        );
         expect(searches).toEqual(['tsundere rating:general']);
-        expect(image!.source.name).toBe('Gelbooru');
+        expect(image!.source!.name).toBe('Gelbooru');
     });
 
     it('stays safe for work when the bot allows explicit pictures elsewhere', async () => {
         const searches = mockSearch(GELBOORU_URL, { post: [createPost('gelbooru.com', 'explicit')] });
         const env = { IMAGE_PROVIDER: 'gelbooru', GELBOORU_SFW: 'false' };
-        expect(await createBooru(env).find('tsundere')).toBeNull();
+        expect(await createBooru(env).find(createRequest('tsundere'))).toBeNull();
         expect(searches).toEqual(['tsundere -ai-generated rating:general']);
     });
 
@@ -81,6 +83,10 @@ describe('createBooru', () => {
         }
     );
 });
+
+function createRequest(searchTerm: string) {
+    return { searchTerm, reply: 'baka!', signal: new AbortController().signal };
+}
 
 function createPost(host: string, rating = 'general') {
     return { id: 1, rating, file_url: `https://${host}/images/1.png` };

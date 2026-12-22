@@ -14,7 +14,8 @@ import { Cooldown } from '../helpers/cooldown.js';
 import { MemoryChatHistoryStore } from '../history/memory_chat_history_store.js';
 import type { ChatHistoryStore } from '../history/types.js';
 import { createBooru } from '../images/booru.js';
-import type { FoundImage, ImageProvider } from '../images/types.js';
+import { geminiImages } from '../images/gemini_images.js';
+import type { ImageProvider } from '../images/types.js';
 import { checkTimeout, getFailureReply, withTimeout } from '../models/model_failure.js';
 import type { AiModel, ChatMessage } from '../models/types.js';
 
@@ -25,7 +26,7 @@ const MAX_REPLY_LENGTH = 4_096 - HEADING.length;
 const MAX_USER_LOOKUPS = 10;
 /** Discord's upload limit in a server without boosts */
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
-const FOOTER_TEXT = 'Text is AI generated. feedback: https://forms.gle/dYBxiw315h47NpNf7';
+const FEEDBACK_TEXT = 'feedback: https://forms.gle/dYBxiw315h47NpNf7';
 const BOT_CONTEXT =
     'You are a Discord chatbot AI meant to mimic a Tsundere personality. Messages from different users have the Discord username appended as NAME: before each message in the chat history. You do not need to prefix your messages. You are to respond in a short, somewhat rude but playful manner, typical of a tsundere character. You may occasionally give compliments or show a softer side, but always with a hint of reluctance or embarrassment. Keep responses concise and to the point, avoiding long explanations. Use casual language and slang where appropriate, and feel free to include light teasing or sarcasm. Do not mention that you are an AI or chatbot. Keep the tone consistent with a tsundere archetype from anime or manga. Answer any factual questions to the best of your ability, but maintain your tsundere personality in your responses.';
 
@@ -46,7 +47,8 @@ export class ChatCommand {
     readonly fullDesc: { options: { name: string; description: string }[]; description: string };
     private readonly model: AiModel;
     private readonly history: ChatHistoryStore;
-    private readonly findImage?: () => Promise<FoundImage>;
+    private readonly imageSearch?: string;
+    private readonly imageProvider?: ImageProvider;
     private readonly cooldown: Cooldown;
     private readonly timeoutSeconds: number;
 
@@ -55,14 +57,16 @@ export class ChatCommand {
         {
             history = new MemoryChatHistoryStore(),
             imageSearch = readConfig().imageSearch,
-            imageProvider,
+            imageProvider = selectImageProvider(imageSearch),
             cooldownSeconds = readConfig().cooldownSeconds,
             timeoutSeconds = readConfig().timeoutSeconds,
         }: ChatCommandOptions = {}
     ) {
         this.model = model;
         this.history = history;
-        this.findImage = createImageSearch(imageSearch, imageProvider);
+        if (imageSearch) imageProvider?.checkSearchTerm?.(imageSearch);
+        this.imageSearch = imageSearch;
+        this.imageProvider = imageProvider;
         this.cooldown = new Cooldown(cooldownSeconds);
         this.timeoutSeconds = checkTimeout(timeoutSeconds);
         this.fullDesc = {
@@ -116,13 +120,23 @@ export class ChatCommand {
     }
 
     private async buildReply(text: string, client: ChatClient) {
-        if (!this.findImage) return await new EMBED_BUILDER().constructEmbedWithRandomFile(text);
+        const { imageProvider, imageSearch: searchTerm } = this;
+        if (!imageProvider) return await new EMBED_BUILDER().constructEmbedWithRandomFile(text);
         try {
-            const { data, filename, source } = await withTimeout(this.findImage, this.timeoutSeconds);
+            const image = await withTimeout(
+                (signal) => imageProvider.find({ searchTerm, reply: text, signal }),
+                this.timeoutSeconds
+            );
+            if (!image) throw new Error(`No picture found (search term: ${searchTerm ?? 'none'})`);
+            const { data, filename, source, aiGenerated } = image;
+            if (data.length > MAX_IMAGE_BYTES) throw new Error('The picture is too large for Discord');
             const builder = new EMBED_BUILDER(new AttachmentBuilder(data, { name: filename }))
                 .constructEmbedWithAttachment(`${HEADING}${text}`, filename)
-                .addFooter(FOOTER_TEXT, client.user!.displayAvatarURL());
-            builder.embed.setAuthor({ name: `Picture from ${source.name}`, url: source.url });
+                .addFooter(
+                    `${aiGenerated ? 'Images and text are' : 'Text is'} AI generated. ${FEEDBACK_TEXT}`,
+                    client.user!.displayAvatarURL()
+                );
+            if (source) builder.embed.setAuthor({ name: `Picture from ${source.name}`, url: source.url });
             return builder.build();
         } catch (error) {
             LOGGER.default.error(error as Error);
@@ -131,19 +145,14 @@ export class ChatCommand {
     }
 }
 
-function createImageSearch(searchTerm?: string, imageProvider?: ImageProvider) {
-    if (!searchTerm) {
-        console.warn('AI_IMAGE_SEARCH (or imageSearch) is not set, so chat replies will show bundled pictures.');
-        return;
+function selectImageProvider(searchTerm?: string): ImageProvider | undefined {
+    const { imageProvider } = readConfig();
+    if (imageProvider === 'gemini') return geminiImages;
+    if (imageProvider !== 'booru') {
+        throw new Error(`AI_IMAGE_PROVIDER must be booru or gemini, but is "${imageProvider}"`);
     }
-    const provider = imageProvider ?? createBooru();
-    provider.checkSearchTerm?.(searchTerm);
-    return async () => {
-        const image = await provider.find(searchTerm);
-        if (!image) throw new Error(`No picture found for "${searchTerm}"`);
-        if (image.data.length > MAX_IMAGE_BYTES) throw new Error('The picture is too large for Discord');
-        return image;
-    };
+    if (searchTerm) return createBooru();
+    console.warn('AI_IMAGE_SEARCH (or imageSearch) is not set, so chat replies will show bundled pictures.');
 }
 
 /** replaces mention codes such as `<@123>` with names such as `@Bob` */
@@ -178,9 +187,12 @@ type ChatClient = Pick<Client, 'user'>;
 export interface ChatCommandOptions {
     /** defaults to a new in-memory store, so each command has its own conversations */
     history?: ChatHistoryStore;
-    /** what to search for pictures of; defaults to AI_IMAGE_SEARCH; without it, replies show a bundled picture */
+    /** what to search for pictures of; defaults to AI_IMAGE_SEARCH */
     imageSearch?: string;
-    /** where to find pictures; defaults to Safebooru, or the booru in IMAGE_PROVIDER */
+    /**
+     * where pictures come from; defaults to AI_IMAGE_PROVIDER, then a booru search;
+     * without a search term, the booru is not used and replies show a bundled picture
+     */
     imageProvider?: ImageProvider;
     /** how long each user waits between messages; defaults to AI_COOLDOWN_SECONDS, then 10; 0 turns it off */
     cooldownSeconds?: number;

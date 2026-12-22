@@ -11,8 +11,8 @@ export function createBooru(env: NodeJS.ProcessEnv = process.env): ImageProvider
     const booru = createProvider(caller, { ...env, GELBOORU_SFW: 'true' });
     const downloader = new HttpImageDownloader(caller);
     return {
-        async find(searchTerm) {
-            const post = await booru.search(searchTerm);
+        async find({ searchTerm }) {
+            const post = await booru.search(searchTerm!);
             if (!post) return null;
             const { data, filename } = await downloader.download(post.imageUrl, booru.site);
             return { data, filename, source: { name: booru.site.name, url: post.postUrl } };
