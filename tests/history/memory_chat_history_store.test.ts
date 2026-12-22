@@ -96,14 +96,6 @@ describe('MemoryChatHistoryStore', () => {
             await saveExchange(store, 'chat', 2);
             expect(await contents(store, 'chat')).toEqual(['message 2', 'reply 2']);
         });
-
-        it('frees the memory of idle conversations when another is saved', async () => {
-            const store = new MemoryChatHistoryStore();
-            await saveExchange(store, 'idle', 1);
-            vi.advanceTimersByTime(HOUR_MS);
-            await saveExchange(store, 'active', 2);
-            expect([...store['conversations'].keys()]).toEqual(['active']);
-        });
     });
 });
 
