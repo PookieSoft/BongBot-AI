@@ -86,13 +86,11 @@ export class ChatCommand {
     }
 
     private async chat(input: string, userId: string, member: GuildMember, channelId: string, client: ExtendedClient) {
-        const authorName = member.nickname ?? member.user.globalName;
         if (!input) throw new Error('No input provided');
-        if (!authorName) throw new Error('No author ID available');
         if (!this.cooldown.tryStart(userId)) {
             return await new EMBED_BUILDER().constructEmbedWithRandomFile(COOLDOWN_REPLY);
         }
-        const message: ChatMessage = { role: 'user', content: `${authorName}: ${input}` };
+        const message: ChatMessage = { role: 'user', content: `${member.displayName}: ${input}` };
         const history = await this.history.get(channelId);
         let text: string;
         try {

@@ -1,6 +1,6 @@
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { ChannelType } from 'discord.js';
+import { ChannelType, Client, GuildMember } from 'discord.js';
 import { EMBED_BUILDER, LOGGER } from '@pookiesoft/bongbot-core';
 import type { ExtendedClient } from '@pookiesoft/bongbot-core';
 import type { ChatInputCommandInteraction, Message } from 'discord.js';
@@ -113,23 +113,25 @@ describe('chat command', () => {
         });
     });
 
-    it('uses the global name when there is no nickname', async () => {
+    it.each([
+        ['nickname', { nick: 'Nick', global_name: 'Global' }, 'Nick'],
+        ['display name when there is no nickname', { nick: null, global_name: 'Global' }, 'Global'],
+        ['username when there is no other name', { nick: null, global_name: null }, 'user_name'],
+    ])("uses the author's %s", async (_description, names, expected) => {
         const model = createModel();
         const chat = chatbot.getData(model);
-        const member = { nickname: null, user: { globalName: 'Global' } };
+        const member = createMember(names);
         await chat.execute(createInteraction({ member }), FAKE_CLIENT);
         await chat.executeLegacy(createMessage('hello', member), FAKE_CLIENT);
-        expect(model.requests.map(({ message }) => message.content)).toEqual(['Global: hello', 'Global: hello']);
+        expect(model.requests.map(({ message }) => message.content)).toEqual([
+            `${expected}: hello`,
+            `${expected}: hello`,
+        ]);
     });
 
     it.each([
         ['there is no input', { input: null }, 'No input provided'],
         ['there is no server ID', { guildId: null }, 'No server ID available'],
-        [
-            'the author has no nickname or global name',
-            { member: { nickname: null, user: { globalName: null } } },
-            'No author ID available',
-        ],
     ])('throws without calling the model when %s', async (_reason, options, error) => {
         const model = createModel();
         await expect(chatbot.getData(model).execute(createInteraction(options), FAKE_CLIENT)).rejects.toThrow(error);
@@ -422,7 +424,7 @@ function createInteraction({
     input = 'hello',
     guildId = SERVER_ID,
     channelId = CHANNEL_ID,
-    member = { nickname: 'Nick' },
+    member = createMember(),
     channel = createChannel(),
     userId = randomUUID(),
 }: InteractionOptions = {}) {
@@ -436,9 +438,22 @@ function createInteraction({
     } as unknown as ChatInputCommandInteraction;
 }
 
+/** a real member, so that discord.js picks the name */
+function createMember({
+    nick = 'Nick',
+    global_name = null,
+}: { nick?: string | null; global_name?: string | null } = {}) {
+    const user = { id: BOB_ID, username: 'user_name', global_name };
+    return Reflect.construct(GuildMember, [
+        new Client({ intents: [] }),
+        { user, nick },
+        { id: SERVER_ID },
+    ]) as GuildMember;
+}
+
 function createMessage(
     content: string,
-    member: object = { nickname: 'Nick' },
+    member: object = createMember(),
     channelId = CHANNEL_ID,
     userId: string = randomUUID()
 ) {
