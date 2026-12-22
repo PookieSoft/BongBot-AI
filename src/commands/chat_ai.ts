@@ -8,11 +8,14 @@ import type {
     TextBasedChannel,
 } from 'discord.js';
 import type { ExtendedClient } from '@pookiesoft/bongbot-core';
+import { readConfig } from '../config.js';
+import { Cooldown } from '../helpers/cooldown.js';
 import { MemoryChatHistoryStore } from '../history/memory_chat_history_store.js';
 import type { ChatHistoryStore } from '../history/types.js';
 import { getFailureReply, withTimeout } from '../models/model_failure.js';
 import type { AiModel, ChatMessage } from '../models/types.js';
 
+const COOLDOWN_REPLY = 'Hmph, give me a second!';
 const MAX_USER_LOOKUPS = 10;
 const IMAGE_NAME = 'tsundere.png';
 const FOOTER_TEXT = 'Images and text are AI generated. feedback: https://forms.gle/dYBxiw315h47NpNf7';
@@ -36,11 +39,20 @@ export class ChatCommand {
     private readonly model: AiModel;
     private readonly history: ChatHistoryStore;
     private readonly generateImage: ChatCommandOptions['generateImage'];
+    private readonly cooldown: Cooldown;
 
-    constructor(model: AiModel, { history = new MemoryChatHistoryStore(), generateImage }: ChatCommandOptions = {}) {
+    constructor(
+        model: AiModel,
+        {
+            history = new MemoryChatHistoryStore(),
+            generateImage,
+            cooldownSeconds = readConfig().cooldownSeconds,
+        }: ChatCommandOptions = {}
+    ) {
         this.model = model;
         this.history = history;
         this.generateImage = generateImage;
+        this.cooldown = new Cooldown(cooldownSeconds);
         this.fullDesc = {
             options: [
                 {
@@ -60,20 +72,23 @@ export class ChatCommand {
         if (!interaction.guildId) throw new Error('No server ID available');
         const input = await nameMentions(interaction.options.getString('input') ?? '', interaction.channel);
         const member = await interaction.guild!.members.fetch(interaction.user.id);
-        return await this.chat(input, member, interaction.channelId, client);
+        return await this.chat(input, interaction.user.id, member, interaction.channelId, client);
     }
 
     async executeLegacy(msg: Message, client: ExtendedClient) {
         const withoutBot = msg.content.replace(new RegExp(`<@!?${client.user!.id}>`, 'g'), '');
         const input = (await nameMentions(withoutBot, msg.channel)).trim();
         const member = await msg.guild!.members.fetch(msg.author.id);
-        return await this.chat(input, member, msg.channelId, client);
+        return await this.chat(input, msg.author.id, member, msg.channelId, client);
     }
 
-    private async chat(input: string, member: GuildMember, channelId: string, client: ExtendedClient) {
+    private async chat(input: string, userId: string, member: GuildMember, channelId: string, client: ExtendedClient) {
         const authorName = member.nickname ?? member.user.globalName;
         if (!input) throw new Error('No input provided');
         if (!authorName) throw new Error('No author ID available');
+        if (!this.cooldown.tryStart(userId)) {
+            return await new EMBED_BUILDER().constructEmbedWithRandomFile(COOLDOWN_REPLY);
+        }
         const message: ChatMessage = { role: 'user', content: `${authorName}: ${input}` };
         const history = await this.history.get(channelId);
         let text: string;
@@ -122,4 +137,6 @@ export interface ChatCommandOptions {
     history?: ChatHistoryStore;
     /** draws a picture to go with a reply; without it, replies show a bundled one */
     generateImage?: (reply: string) => Promise<Buffer>;
+    /** how long each user waits between messages; defaults to AI_COOLDOWN_SECONDS, then 10; 0 turns it off */
+    cooldownSeconds?: number;
 }

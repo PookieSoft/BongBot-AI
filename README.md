@@ -38,18 +38,19 @@ Use Docker for local development too.
 
 ## Environment Variables
 
-| Variable               | Required              | Description                                                           |
-| ---------------------- | --------------------- | --------------------------------------------------------------------- |
-| `DISCORD_API_KEY`      | ✅                    | Your Discord bot token                                                |
-| `DISCORD_CHANNEL_ID`   | ❌                    | Default channel ID for info card on bot launch                        |
-| `OPENAI_ACTIVE`        | ❌                    | `true` or `false`: use OpenAI (default `false`)                       |
-| `OPENAI_API_KEY`       | When OpenAI is active | OpenAI API key                                                        |
-| `OPENAI_MODEL`         | ❌                    | OpenAI model (default `gpt-6-luna`)                                   |
-| `OPENAI_URL`           | ❌                    | API address, without `/v1` (default `https://api.openai.com`)         |
-| `GOOGLEAI_ACTIVE`      | ❌                    | `true` or `false`: use Gemini (default `false`)                       |
-| `GOOGLEAI_API_KEY`     | When Gemini is active | Google AI API key                                                     |
-| `GOOGLEAI_MODEL`       | ❌                    | Gemini text model (default `gemini-3.1-flash-lite`)                   |
-| `GOOGLEAI_IMAGE_MODEL` | ❌                    | Gemini image model (default `gemini-3.1-flash-image`, paid keys only) |
+| Variable               | Required              | Description                                                               |
+| ---------------------- | --------------------- | ------------------------------------------------------------------------- |
+| `DISCORD_API_KEY`      | ✅                    | Your Discord bot token                                                    |
+| `DISCORD_CHANNEL_ID`   | ❌                    | Default channel ID for info card on bot launch                            |
+| `OPENAI_ACTIVE`        | ❌                    | `true` or `false`: use OpenAI (default `false`)                           |
+| `OPENAI_API_KEY`       | When OpenAI is active | OpenAI API key                                                            |
+| `OPENAI_MODEL`         | ❌                    | OpenAI model (default `gpt-6-luna`)                                       |
+| `OPENAI_URL`           | ❌                    | API address, without `/v1` (default `https://api.openai.com`)             |
+| `GOOGLEAI_ACTIVE`      | ❌                    | `true` or `false`: use Gemini (default `false`)                           |
+| `GOOGLEAI_API_KEY`     | When Gemini is active | Google AI API key                                                         |
+| `GOOGLEAI_MODEL`       | ❌                    | Gemini text model (default `gemini-3.1-flash-lite`)                       |
+| `GOOGLEAI_IMAGE_MODEL` | ❌                    | Gemini image model (default `gemini-3.1-flash-image`, paid keys only)     |
+| `AI_COOLDOWN_SECONDS`  | ❌                    | Seconds each user waits between messages (default `10`, `0` turns it off) |
 
 - `OPENAI_ACTIVE` and `GOOGLEAI_ACTIVE` choose the standalone bot's model. In your own bot, you choose it in code.
 - OpenAI takes precedence if both providers are active.
@@ -94,6 +95,8 @@ A listed Gemini model may still have no free quota. See [Gemini API pricing](htt
 - Other people, roles and channels you mention reach the bot by name, e.g. `@Bob`.
 
 Chat works only in servers, not in DMs.
+
+Each user can send one message every 10 seconds, across all channels and servers. Sooner than that, the bot asks them to wait and does not call the model, which protects your quota. Change this with `AI_COOLDOWN_SECONDS`.
 
 ## Chat History
 
@@ -143,7 +146,7 @@ Bots built on `@pookiesoft/bongbot-core` usually have this folder already.
 
 Set those [environment variables](#environment-variables) before anyone uses `/chat`: they are read for each reply. To pass the settings in code instead, use `createGemini({ apiKey, model })` or `createChatGpt({ apiKey, model, url })`.
 
-Build the command once, as each one keeps its own chat history. Then send it to Discord with the rest of your commands:
+Build the command once, as each one keeps its own chat history and cooldowns. To set the cooldown in code, use `chatbot.getData(gemini, { cooldownSeconds: 30 })`. Then send it to Discord with the rest of your commands:
 
 ```ts
 // chat.ts
