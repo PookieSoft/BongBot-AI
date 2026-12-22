@@ -1,4 +1,4 @@
-import { vi, describe, it, expect, beforeEach } from 'vitest';
+import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { EMBED_BUILDER, LOGGER } from '@pookiesoft/bongbot-core';
 import type { ExtendedClient } from '@pookiesoft/bongbot-core';
 import type { ChatInputCommandInteraction, Message } from 'discord.js';
@@ -8,6 +8,7 @@ import type { AiModel, ChatRequest } from '../../src/models/types.js';
 
 const SERVER_ID = 'server_id';
 const CHANNEL_ID = 'channel_id';
+const TIMEOUT_MS = 30_000;
 const RANDOM_FILE_PAYLOAD = { embeds: [], files: [] } as any;
 const FAKE_CLIENT = {
     user: { displayAvatarURL: () => 'https://example.com/avatar.png' },
@@ -142,12 +143,58 @@ describe('chat command', () => {
             const chat = chatbot.getData(model);
             vi.spyOn(model, 'reply').mockRejectedValueOnce(new Error('model failed'));
 
-            await expect(chat.execute(createInteraction({ input: 'lost' }), FAKE_CLIENT)).rejects.toThrow(
-                'model failed'
-            );
+            await chat.execute(createInteraction({ input: 'lost' }), FAKE_CLIENT);
             await chat.execute(createInteraction(), FAKE_CLIENT);
 
             expect(model.requests[0].history).toEqual([]);
+        });
+    });
+
+    describe('when the model fails', () => {
+        const logError = vi.spyOn(LOGGER.default, 'error');
+
+        afterEach(() => vi.useRealTimers());
+
+        it.each([
+            [402, "Hmph! I've talked enough today. Come back later."],
+            [429, "Hmph! I've talked enough today. Come back later."],
+            [503, "I'm busy right now, baka! Try again in a bit."],
+            [500, "S-something went wrong, and it's not my fault! Try again later."],
+        ])('replies in character to status %i and logs the full error', async (status, reply) => {
+            const error = Object.assign(new Error('prepayment credits are depleted'), { status });
+            const model = createModel();
+            vi.spyOn(model, 'reply').mockRejectedValue(error);
+
+            const chat = chatbot.getData(model);
+            expect(await chat.execute(createInteraction(), FAKE_CLIENT)).toBe(RANDOM_FILE_PAYLOAD);
+            expect(await chat.executeLegacy(createMessage('hello'), FAKE_CLIENT)).toBe(RANDOM_FILE_PAYLOAD);
+
+            expect(mockRandomFileEmbed.mock.calls).toEqual([[reply], [reply]]);
+            expect(logError.mock.calls).toEqual([[error], [error]]);
+        });
+
+        it('gives up on a model that takes 30 seconds, and logs it', async () => {
+            vi.useFakeTimers();
+            const model = createModel();
+            vi.spyOn(model, 'reply').mockReturnValue(new Promise(() => {}));
+
+            void chatbot.getData(model).execute(createInteraction(), FAKE_CLIENT);
+            await vi.advanceTimersByTimeAsync(TIMEOUT_MS);
+
+            expect(mockRandomFileEmbed).toHaveBeenCalledExactlyOnceWith(
+                'Ugh, I was thinking too hard... Ask me again.'
+            );
+            expect(logError).toHaveBeenCalledExactlyOnceWith(
+                expect.objectContaining({ message: 'No reply within 30 seconds' })
+            );
+        });
+
+        it('does not generate an image', async () => {
+            const generateImage = vi.fn(async () => Buffer.from('image'));
+            const model = createModel();
+            vi.spyOn(model, 'reply').mockRejectedValue(new Error('model failed'));
+            await chatbot.getData(model, { generateImage }).execute(createInteraction(), FAKE_CLIENT);
+            expect(generateImage).not.toHaveBeenCalled();
         });
     });
 
@@ -182,6 +229,17 @@ describe('chat command', () => {
 
             expect(mockRandomFileEmbed).toHaveBeenCalledWith('reply 1');
             expect(logError).toHaveBeenCalledWith(error);
+        });
+
+        it('falls back to a random file when the image takes 30 seconds', async () => {
+            vi.useFakeTimers();
+            const generateImage = () => new Promise<Buffer>(() => {});
+
+            void chatbot.getData(createModel(), { generateImage }).execute(createInteraction(), FAKE_CLIENT);
+            await vi.advanceTimersByTimeAsync(TIMEOUT_MS);
+            vi.useRealTimers();
+
+            expect(mockRandomFileEmbed).toHaveBeenCalledExactlyOnceWith('reply 1');
         });
     });
 });

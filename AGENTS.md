@@ -47,6 +47,7 @@ The rules in this file are specific to this project and take precedence over the
         - `chat_ai.ts` - The `/chat` command: `getData(model, options)` returns a `ChatCommand` with its own model and history
     - `history/` - `ChatHistoryStore` contract (`types.ts`) and the in-memory store
     - `models/` - `AiModel` contract (`types.ts`) and the `chatgpt` and `gemini` models
+        - `model_failure.ts` - The model timeout, and what users are told when a model fails
         - `select_model.ts` - Picks the standalone bot's model from the environment
 - `tests/` - Test files, mirroring the `src/` layout
     - `setup.ts` - MSW lifecycle and a silent logger, so tests never write to `logs/`
