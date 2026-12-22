@@ -42,6 +42,7 @@ We are working on the `v1.0` branch to reach v1.0, which will be merged into `ma
 - Models: OpenAI chat completions (over `Caller`), Google Gemini (`@google/genai`)
 - Testing: Vitest (`@vitest/coverage-v8`), MSW
 - Core Library: @pookiesoft/bongbot-core
+- Pictures: @pookiesoft/bongbot-booru
 
 ## Code Conventions
 
@@ -59,6 +60,7 @@ The rules in this file are specific to this project and take precedence over the
         - `build_commands.ts` - Builds the command list passed to bongbot-core
         - `chat_ai.ts` - The `/chat` command: `getData(model, options)` returns a `ChatCommand` with its own model and history
     - `helpers/cooldown.ts` - The per-user chat cooldown
+    - `images/` - `ImageProvider` contract (`types.ts`) the default one, which searches a booru (`booru.ts`), and the optional Gemini generator (`gemini_images.ts`)
     - `history/` - `ChatHistoryStore` contract (`types.ts`) and the in-memory store
     - `models/` - `AiModel` contract (`types.ts`) and the `chatgpt` and `gemini` models
         - `model_failure.ts` - The model timeout, and what users are told when a model fails

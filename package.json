@@ -32,6 +32,7 @@
     },
     "devDependencies": {
         "@google/genai": "^3.12.0",
+        "@pookiesoft/bongbot-booru": "^1.0.9",
         "@pookiesoft/bongbot-core": "^1.10.0",
         "@vitest/coverage-v8": "^5.1.2",
         "discord.js": "^14.28.1",

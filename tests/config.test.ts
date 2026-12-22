@@ -7,6 +7,7 @@ describe('readConfig', () => {
             openai: { active: false, model: 'gpt-6-luna', url: 'https://api.openai.com' },
             googleai: { active: false, model: 'gemini-3.1-flash-lite', imageModel: 'gemini-3.1-flash-image' },
             cooldownSeconds: 10,
+            imageProvider: 'booru',
             timeoutSeconds: 30,
         });
     });
@@ -21,6 +22,8 @@ describe('readConfig', () => {
             GOOGLEAI_API_KEY: 'google_key',
             GOOGLEAI_MODEL: 'google-model',
             GOOGLEAI_IMAGE_MODEL: 'image-model',
+            AI_IMAGE_PROVIDER: 'gemini',
+            AI_IMAGE_SEARCH: 'tsundere',
             AI_COOLDOWN_SECONDS: '0',
             AI_TIMEOUT_SECONDS: '90',
         };
@@ -28,6 +31,8 @@ describe('readConfig', () => {
             openai: { active: true, apiKey: 'openai_key', model: 'openai-model', url: 'http://localhost:11434' },
             googleai: { active: true, apiKey: 'google_key', model: 'google-model', imageModel: 'image-model' },
             cooldownSeconds: 0,
+            imageProvider: 'gemini',
+            imageSearch: 'tsundere',
             timeoutSeconds: 90,
         });
     });
@@ -82,5 +87,11 @@ describe('validateConfig', () => {
         expect(() => validateConfig({ OPENAI_ACTIVE: 'True', GOOGLEAI_ACTIVE: 'true' })).toThrow(
             /^Invalid AI settings:\n {2}- OPENAI_ACTIVE must be .*\n {2}- GOOGLEAI_API_KEY is required/
         );
+    });
+
+    it('requires a Google AI key for generated pictures, whichever model replies', () => {
+        const env = { OPENAI_ACTIVE: 'true', OPENAI_API_KEY: 'key', AI_IMAGE_PROVIDER: 'gemini' };
+        expect(() => validateConfig(env)).toThrow('GOOGLEAI_API_KEY is required when AI_IMAGE_PROVIDER=gemini');
+        expect(() => validateConfig({ ...env, GOOGLEAI_API_KEY: 'key' })).not.toThrow();
     });
 });
