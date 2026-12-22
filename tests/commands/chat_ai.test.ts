@@ -1,5 +1,6 @@
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { randomUUID } from 'node:crypto';
+import { existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { ChannelType, Client, GuildMember, InteractionContextType } from 'discord.js';
 import { EMBED_BUILDER, LOGGER } from '@pookiesoft/bongbot-core';
@@ -183,8 +184,34 @@ describe('chat command', () => {
             ]);
         });
 
+        it('is kept in memory, with a warning, when the database folder does not exist', async () => {
+            const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+            const folder = path.join(createTemporaryFolder(), 'missing');
+            const file = path.join(folder, 'ai.db');
+            vi.stubEnv('AI_DATABASE_PATH', file);
+            const model = createModel();
+            const chat = chatbot.getData(model, { cooldownSeconds: 0 });
+
+            await chat.execute(createInteraction(), FAKE_CLIENT);
+            await chat.execute(createInteraction(), FAKE_CLIENT);
+
+            expect(model.requests[1].history).toHaveLength(2);
+            expect(existsSync(folder)).toBe(false);
+            expect(warn).toHaveBeenCalledWith(
+                `The folder of "${file}" (AI_DATABASE_PATH) does not exist, so chat history is kept in memory and lost on restart.`
+            );
+            expect(() => chat.close()).not.toThrow();
+        });
+
+        it('does not start with a database that cannot be opened', () => {
+            const file = path.join(createTemporaryFolder(), 'ai.db');
+            writeFileSync(file, 'not a database, but long enough to be read as a broken one'.repeat(20));
+            vi.stubEnv('AI_DATABASE_PATH', file);
+            expect(() => chatbot.getData(createModel())).toThrow('Cannot open the AI database');
+        });
+
         it('is described in the help text when the bot keeps it, but not when a host supplies the store', () => {
-            const note = 'saved until about an hour after the last one';
+            const note = 'kept until about an hour after the last one';
             const history = new MemoryChatHistoryStore();
             expect(chatbot.getData(createModel()).fullDesc.description).toContain(note);
             expect(chatbot.getData(createModel(), { history }).fullDesc.description).not.toContain(note);
