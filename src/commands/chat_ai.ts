@@ -141,12 +141,11 @@ export class ChatCommand {
             if (!image) throw new Error(`No picture found (search term: ${searchTerm ?? 'none'})`);
             const { data, filename, sourceUrl, aiGenerated } = image;
             if (data.length > MAX_IMAGE_BYTES) throw new Error('The picture is too large for Discord');
-            const credit = sourceUrl ? `\n-# [source](${sourceUrl})` : '';
-            const description = `${HEADING}${shorten(text, MAX_REPLY_LENGTH - credit.length)}${credit}`;
+            const credit = sourceUrl ? `\nsource: ${sourceUrl}` : '';
             return new EMBED_BUILDER(new AttachmentBuilder(data, { name: filename }))
-                .constructEmbedWithAttachment(description, filename)
+                .constructEmbedWithAttachment(`${HEADING}${text}`, filename)
                 .addFooter(
-                    `${aiGenerated ? 'Images and text are' : 'Text is'} AI generated. ${FEEDBACK_TEXT}`,
+                    `${aiGenerated ? 'Images and text are' : 'Text is'} AI generated. ${FEEDBACK_TEXT}${credit}`,
                     client.user!.displayAvatarURL()
                 )
                 .build();
@@ -187,9 +186,9 @@ async function fetchMember(guild: Guild | null, userId: string) {
     return await guild.members.fetch(userId);
 }
 
-function shorten(reply: string, maxLength = MAX_REPLY_LENGTH) {
-    if (reply.length <= maxLength) return reply;
-    const withoutHalfEmoji = reply.slice(0, maxLength - 1).replace(/[\uD800-\uDBFF]$/, '');
+function shorten(reply: string) {
+    if (reply.length <= MAX_REPLY_LENGTH) return reply;
+    const withoutHalfEmoji = reply.slice(0, MAX_REPLY_LENGTH - 1).replace(/[\uD800-\uDBFF]$/, '');
     return `${withoutHalfEmoji}…`;
 }
 

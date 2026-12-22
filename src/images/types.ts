@@ -18,7 +18,7 @@ export interface FoundImage {
     data: Buffer;
     /** with its extension, e.g. `picture.png` */
     filename: string;
-    /** page to credit; the reply links to it */
+    /** page to credit in the reply's footer */
     sourceUrl?: string;
     /** says in the reply that the picture is AI generated */
     aiGenerated?: boolean;

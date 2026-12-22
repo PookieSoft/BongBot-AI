@@ -106,7 +106,7 @@ Each user can send one message every 10 seconds, across all channels and servers
 
 ## Pictures
 
-Set `AI_IMAGE_SEARCH` to one or more [Safebooru tags](https://safebooru.org/index.php?page=tags&s=list), separated by spaces. Each reply then shows a random picture that matches all of them, with a link to its source:
+Set `AI_IMAGE_SEARCH` to one or more [Safebooru tags](https://safebooru.org/index.php?page=tags&s=list), separated by spaces. Each reply then shows a random picture that matches all of them, with the address of its source in the footer:
 
 ```ini
 AI_IMAGE_SEARCH=smug cat_ears
