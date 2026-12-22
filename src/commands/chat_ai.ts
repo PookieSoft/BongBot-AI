@@ -49,26 +49,26 @@ export class ChatCommand {
     }
 
     async execute(interaction: ChatInputCommandInteraction, client: ExtendedClient) {
+        if (!interaction.guildId) throw new Error('No server ID available');
         const input = interaction.options.getString('input');
         const member = await interaction.guild!.members.fetch(interaction.user.id);
-        return await this.chat(input, member, interaction.guildId, client);
+        return await this.chat(input, member, interaction.channelId, client);
     }
 
     async executeLegacy(msg: Message, client: ExtendedClient) {
         const input = msg.content.replace(/<@!?(\d+)>/g, '').trim();
         const member = await msg.guild!.members.fetch(msg.author.id);
-        return await this.chat(input, member, msg.guild!.id, client);
+        return await this.chat(input, member, msg.channelId, client);
     }
 
-    private async chat(input: string | null, member: GuildMember, serverId: string | null, client: ExtendedClient) {
+    private async chat(input: string | null, member: GuildMember, channelId: string, client: ExtendedClient) {
         const authorName = member.nickname ?? member.user.globalName;
         if (!input) throw new Error('No input provided');
-        if (!serverId) throw new Error('No server ID available');
         if (!authorName) throw new Error('No author ID available');
         const message: ChatMessage = { role: 'user', content: `${authorName}: ${input}` };
-        const history = await this.history.get(serverId);
+        const history = await this.history.get(channelId);
         const text = await this.model.reply({ context: BOT_CONTEXT, history, message });
-        await this.history.save(serverId, message, { role: 'assistant', content: text });
+        await this.history.save(channelId, message, { role: 'assistant', content: text });
         return await this.buildReply(text, client);
     }
 
