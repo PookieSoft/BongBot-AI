@@ -24,18 +24,21 @@
         "prepublishOnly": "npm run build:lib",
         "build-dev": "mkdir -p data logs && docker build --secret id=NODE_AUTH_TOKEN,env=NODE_AUTH_TOKEN -t bongbot-ai . && docker run --rm --user \"$(id -u):$(id -g)\" --env-file .env --volume ./logs:/app/logs --volume ./data:/app/data bongbot-ai",
         "test": "vitest run --silent",
+        "test:bun": "bun --bun vitest run --silent --coverage.enabled=false",
         "typecheck": "tsc -p tsconfig.test.json",
         "format": "prettier --write .",
         "format:check": "prettier --check ."
     },
     "engines": {
-        "node": ">=24.0.0"
+        "node": ">=24.0.0",
+        "bun": ">=1.4.0"
     },
     "peerDependencies": {
         "discord.js": "^14.26.3"
     },
     "devDependencies": {
         "@google/genai": "^3.12.0",
+        "@mswjs/interceptors": "^0.45.16",
         "@pookiesoft/bongbot-booru": "^1.0.10",
         "@pookiesoft/bongbot-core": "^1.10.1",
         "@types/node": "^26.6.12",
