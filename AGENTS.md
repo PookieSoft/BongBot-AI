@@ -127,11 +127,11 @@ npm run build-dev
 # Run all tests with coverage
 npm test
 
-# Run a single test file
-npx vitest run tests/commands/chat_ai.test.ts
+# Run a single test file (coverage off, as one file cannot reach 100%)
+npx vitest run --coverage.enabled=false tests/commands/chat_ai.test.ts
 
 # Run tests matching a pattern
-npx vitest run -t "should return"
+npx vitest run --coverage.enabled=false -t "should return"
 
 # Watch mode
 npx vitest
