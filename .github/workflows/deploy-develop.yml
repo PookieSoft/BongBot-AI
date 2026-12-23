@@ -1,11 +1,11 @@
 name: PR CI & Test
 
-# Thin caller for PookieSoft/workflows pr-ci.
+# Checks types and formatting, and calls PookieSoft/workflows pr-ci for the rest.
 
 on:
     pull_request:
         types: [opened, synchronize]
-        branches: [main]
+        branches: [main, v1.0]
 
 permissions:
     checks: write
@@ -13,12 +13,65 @@ permissions:
     packages: read
 
 jobs:
+    checks:
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+            packages: read
+        steps:
+            - uses: actions/checkout@v5
+            - uses: PookieSoft/workflows/.github/actions/setup-runtime@v1
+              with:
+                  runtime: node
+            - uses: PookieSoft/workflows/.github/actions/install-deps@v1
+              with:
+                  runtime: node
+              env:
+                  NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+            - name: Check types
+              run: npm run typecheck
+            - name: Check formatting
+              if: ${{ !cancelled() }}
+              run: npm run format:check
+
+    # composite bots may import the package under Bun; the bot itself runs on Node
+    test-bun:
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+            packages: read
+        strategy:
+            fail-fast: false
+            matrix:
+                bun-version: ['1.4.0', latest]
+        steps:
+            - uses: actions/checkout@v5
+            - uses: PookieSoft/workflows/.github/actions/setup-runtime@v1
+              with:
+                  runtime: node
+            - uses: PookieSoft/workflows/.github/actions/install-deps@v1
+              with:
+                  runtime: node
+              env:
+                  NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+            - uses: PookieSoft/workflows/.github/actions/setup-runtime@v1
+              with:
+                  runtime: bun
+                  bun-version: ${{ matrix.bun-version }}
+            - name: Run tests under Bun
+              run: bun run test:bun
+
     ci:
         uses: PookieSoft/workflows/.github/workflows/pr-ci.yml@v1
         with:
             runtime: node
             build-docker: true
             smoke-test: true
+            # a made-up key: the bot makes no model request at startup
+            smoke-test-env: |
+                OPENAI_ACTIVE=true
+                OPENAI_API_KEY=smoke-test
+                AI_IMAGE_SEARCH=tsundere
             ssh-deploy: true
             docker-image-name: bongbot-ai-develop
             service-name-prefix: bongbot-ai-develop

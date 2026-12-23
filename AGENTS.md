@@ -4,15 +4,16 @@
 
 A Discord chatbot built in TypeScript, answering through OpenAI or Google Gemini. It runs standalone (Node, in Docker) and is also published as a package that composite bots register. Shared infrastructure (start-up, helpers, loggers, config, responses) lives in the `@pookiesoft/bongbot-core` package.
 
-The code was migrated from BongBot's `src/commands/chat_ai.ts`. Both providers are currently built into the command; the plan is to refactor them into injectable model providers.
+The code was migrated from BongBot's `src/commands/chat_ai.ts`. The command takes its model through dependency injection: it depends only on the `AiModel` interface.
 
 ## Tech Stack:
 
-- Bot: TypeScript, Node 24 (distroless Docker image)
+- Bot: TypeScript, Node 24 (distroless Docker image). The package also supports Bun 1.4.0 or later
 - Bundler: esbuild
-- Models: OpenAI chat completions (over `Caller`), Google Gemini (`@google/generative-ai`)
+- Models: OpenAI chat completions (over `Caller`), Google Gemini (`@google/genai`)
 - Testing: Vitest (`@vitest/coverage-v8`), MSW
 - Core Library: @pookiesoft/bongbot-core
+- Pictures: @pookiesoft/bongbot-booru
 
 ## Code Conventions
 
@@ -25,20 +26,28 @@ The rules in this file are specific to this project and take precedence over the
 - `src/` - Main source code
     - `standalone.ts` - Entry point for the standalone bot
     - `index.ts` - Package exports for composite bots
+    - `config.ts` - AI settings from the environment: `readConfig`, and `validateConfig` for the standalone bot's startup
     - `commands/` - Slash commands
         - `build_commands.ts` - Builds the command list passed to bongbot-core
-        - `chat_ai.ts` - The `/chat` command: personality prompt, providers and chat history
+        - `chat_ai.ts` - The `/chat` command: `getData(model, options)` returns a `ChatCommand` with its own model and history
+    - `helpers/cooldown.ts` - The per-user chat cooldown
+    - `helpers/open_database.ts` - Opens the SQLite database and migrates its tables
+    - `images/` - `ImageProvider` contract (`types.ts`) the default one, which searches a booru (`booru.ts`), and the optional Gemini generator (`gemini_images.ts`)
+    - `history/` - `ChatHistoryStore` contract (`types.ts`), the default SQLite store and the in-memory one
+    - `models/` - `AiModel` contract (`types.ts`) and the `chatgpt` and `gemini` models
+        - `model_failure.ts` - The model timeout, and what users are told when a model fails
+        - `select_model.ts` - Picks the standalone bot's model from the environment
 - `tests/` - Test files, mirroring the `src/` layout
     - `setup.ts` - MSW lifecycle and a silent logger, so tests never write to `logs/`
-    - `mocks/server.ts` - MSW server and default OpenAI and Gemini handlers
+    - `mocks/server.ts` - MSW server and default OpenAI and Gemini handlers, with its own set-up for Bun
 - `daemons/` - systemd units for production and per-branch dev deployments
 - `logs/` - Runtime logs (in `.gitignore`, never commit)
+- `data/` - The SQLite database, with users' messages (in `.gitignore`, never commit)
 
 ## Shared Code (bongbot-core)
 
 The following are imported from `@pookiesoft/bongbot-core` and should NOT be duplicated locally:
 
-- `config` (default export) - Environment config, including `apis.openai` and `apis.googleai`
 - `basicStart` - Bot start-up and lifecycle, including validation of required config
 - `commandBuilder` - Registers commands into `bot.commands`
 - `Caller` - HTTP client wrapper with SSRF protection
@@ -55,7 +64,9 @@ The following are imported from `@pookiesoft/bongbot-core` and should NOT be dup
 
 ## Test-Driven Development (Mandatory)
 
-All code changes MUST strictly follow TDD using the Red-Green-Refactor cycle. No exceptions for "small" or "trivial" changes.
+Every change in behaviour MUST strictly follow TDD using the Red-Green-Refactor cycle, however small or trivial it seems.
+
+Tests assert behaviour, not implementation. A change that does not alter behaviour (e.g. re-architecting a service) needs no new failing test. The existing tests must cover the code and pass before and after, without changing what they assert. If coverage is missing, first add tests for the current behaviour.
 
 1. **Red** - Write a failing test first that describes the desired behaviour. Run it and confirm it fails for the expected reason (not a syntax/import error) before writing any production code.
 2. **Green** - Write the minimum production code needed to make the failing test pass. Do not add untested behaviour, speculative features, or extra branches.
@@ -63,11 +74,11 @@ All code changes MUST strictly follow TDD using the Red-Green-Refactor cycle. No
 
 Rules:
 
-- Never write or modify production code in `src/` without a failing test that requires the change.
+- Never change behaviour in `src/` without a failing test that requires the change.
 - Work in small increments: one behaviour per Red-Green-Refactor cycle.
 - Bug fixes start with a test that reproduces the bug and fails before the fix is applied.
 - Do not delete, skip (`.skip`, `xit`, `.todo`), or weaken existing tests to make a change pass. If a test is genuinely wrong, fix the test as its own explicit step and explain why.
-- Run the relevant test file after each step, and run the full suite (`npm test`) before considering a task complete. Coverage must not decrease.
+- Run the relevant test file after each step, and run the full suite (`npm test`) before considering a task complete. Coverage must stay at 100%, or `npm test` fails. CI also runs `npm run typecheck` and `npm run format:check`.
 - When reporting work, state the test(s) written, that they were observed failing, and that they now pass.
 - Once a Red - Green - Refactor cycle is complete, commit that increment.
 - Negative paths must be explicitly tested. If a branch is unreachable, ask "why". If it is truly unreachable, remove it.
@@ -87,11 +98,14 @@ npm run build-dev
 # Run all tests with coverage
 npm test
 
-# Run a single test file
-npx vitest run tests/commands/chat_ai.test.ts
+# Run all tests under Bun
+npm run test:bun
+
+# Run a single test file (coverage off, as one file cannot reach 100%)
+npx vitest run --coverage.enabled=false tests/commands/chat_ai.test.ts
 
 # Run tests matching a pattern
-npx vitest run -t "should return"
+npx vitest run --coverage.enabled=false -t "should return"
 
 # Watch mode
 npx vitest
@@ -99,16 +113,19 @@ npx vitest
 # Format all files with Prettier / check formatting without writing
 npm run format
 npm run format:check
+
+# Check types in src/ and tests/
+npm run typecheck
 ```
 
 ### Entry Point and Bot Lifecycle
 
 `src/standalone.ts` bootstraps the standalone bot:
 
-1. Calls bongbot-core's `basicStart` with `buildCommands`; core validates config and handles slash commands
+1. Calls bongbot-core's `basicStart` with `buildCommands`, which checks the AI settings; core checks the Discord token and handles slash commands
 2. On `messageCreate`, sends mentions with text to the chatbot (`executeLegacy`); a mention without text gets a hint
 
-`src/index.ts` is the package entry for composite bots. It exports `chatbot`, the ready-to-register command.
+`src/index.ts` is the package entry for composite bots. It exports `chatbot`, whose `getData(model)` builds the command, the `gemini` and `chatgpt` models, and the types for writing a custom model.
 
 ### Command Structure
 
@@ -126,8 +143,9 @@ Commands are registered in `src/commands/build_commands.ts`. Add new commands to
 
 Tests use **Vitest** (not Jest) with MSW for HTTP mocking. Configuration lives in `vitest.config.ts`. Unhandled HTTP requests fail the test, so no test can reach a real provider.
 
-- Chat history is module-level state, so use a different server ID in each test.
+- Test the command with a fake `AiModel`, and each real model with MSW. Build a new command per test: `tests/setup.ts` keeps each one's chat history in memory.
 - `tests/esbuild_config.test.ts` builds the library bundle into `dist/` and imports it under Node.
+- `tests/published_types.test.ts` compiles a small bot against the published types, without bongbot-core. Published types must not import it, because consumers do not have it.
 
 Vitest conventions:
 

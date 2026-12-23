@@ -4,11 +4,24 @@ import buildCommands from './commands/build_commands.js';
 
 const bot = await basicStart('PookieSoft', 'BongBot-AI', buildCommands);
 
-/** respond to messages mentioning the bot */
-bot.on('messageCreate', async (message: Message) => {
+/** an error left uncaught here would end the process */
+bot.on('messageCreate', (message: Message) => respondToMention(message).catch(logError));
+
+for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, stop);
+
+async function stop() {
+    await bot.destroy().catch(logError);
+    bot.commands.get('chat')!.close();
+    process.exit(0);
+}
+
+async function respondToMention(message: Message) {
     if (message.author.bot || !message.mentions.users.has(bot.user!.id)) return;
     const content = message.content.replace(new RegExp(`<@!?${bot.user!.id}>`, 'g'), '').trim();
-    if (!content) return await message.reply('You need to say something when you mention me.');
+    if (!content) {
+        await message.reply('You need to say something when you mention me.');
+        return;
+    }
     let thinking: Message | undefined;
     let response: MessageReplyOptions;
     try {
@@ -17,6 +30,14 @@ bot.on('messageCreate', async (message: Message) => {
     } catch (error) {
         response = (await buildUnknownError(error)) as MessageReplyOptions;
     }
-    await thinking?.delete();
+    try {
+        await thinking?.delete();
+    } catch (error) {
+        logError(error as Error);
+    }
     await message.reply(response);
-});
+}
+
+function logError(error: Error) {
+    bot.logger.error(error);
+}

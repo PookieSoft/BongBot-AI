@@ -1,0 +1,8 @@
+# leave out everything except what the Dockerfile copies
+*
+!src
+!package.json
+!package-lock.json
+!tsconfig.json
+!esbuild.config.mjs
+!.npmrc

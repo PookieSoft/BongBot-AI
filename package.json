@@ -12,7 +12,8 @@
     },
     "files": [
         "dist",
-        "!dist/standalone.*"
+        "!dist/standalone.*",
+        "!dist/commands/build_commands.*"
     ],
     "publishConfig": {
         "registry": "https://npm.pkg.github.com"
@@ -21,17 +22,26 @@
         "build": "node esbuild.config.mjs",
         "build:lib": "node esbuild.config.mjs --lib && npx tsc --emitDeclarationOnly",
         "prepublishOnly": "npm run build:lib",
-        "build-dev": "docker build --secret id=NODE_AUTH_TOKEN,env=NODE_AUTH_TOKEN -t bongbot-ai . && docker run --rm --env-file .env --volume ./logs:/app/logs bongbot-ai",
+        "build-dev": "mkdir -p data logs && docker build --secret id=NODE_AUTH_TOKEN,env=NODE_AUTH_TOKEN -t bongbot-ai . && docker run --rm --user \"$(id -u):$(id -g)\" --env-file .env --volume ./logs:/app/logs --volume ./data:/app/data bongbot-ai",
         "test": "vitest run --silent",
+        "test:bun": "bun --bun vitest run --silent --coverage.enabled=false",
+        "typecheck": "tsc -p tsconfig.test.json",
         "format": "prettier --write .",
         "format:check": "prettier --check ."
+    },
+    "engines": {
+        "node": ">=24.0.0",
+        "bun": ">=1.4.0"
     },
     "peerDependencies": {
         "discord.js": "^14.26.3"
     },
     "devDependencies": {
-        "@google/generative-ai": "^0.24.1",
-        "@pookiesoft/bongbot-core": "^1.8.2",
+        "@google/genai": "^3.12.0",
+        "@mswjs/interceptors": "^0.45.16",
+        "@pookiesoft/bongbot-booru": "^1.0.10",
+        "@pookiesoft/bongbot-core": "^1.10.1",
+        "@types/node": "^26.6.12",
         "@vitest/coverage-v8": "^5.1.2",
         "discord.js": "^14.28.1",
         "esbuild": "^0.28.0",

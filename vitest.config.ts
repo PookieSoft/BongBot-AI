@@ -14,6 +14,7 @@ export default defineConfig({
             enabled: true,
             provider: 'v8',
             include: ['src/**/*.ts'],
+            thresholds: { statements: 100, branches: 100, functions: 100, lines: 100 },
             // shared CI reads coverage/coverage-summary.json (PR comment) and coverage/lcov.info (Codecov)
             reporter: ['text', 'text-summary', 'json', 'json-summary', 'lcov'],
             reportsDirectory: './coverage',

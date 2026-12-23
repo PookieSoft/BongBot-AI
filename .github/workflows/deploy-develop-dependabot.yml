@@ -20,6 +20,11 @@ jobs:
             sync-bun-lock: false
             build-docker: true
             smoke-test: true
+            # a made-up key: the bot makes no model request at startup
+            smoke-test-env: |
+                OPENAI_ACTIVE=true
+                OPENAI_API_KEY=smoke-test
+                AI_IMAGE_SEARCH=tsundere
             docker-image-name: bongbot-ai-dependabot
             environment: Dev
         secrets: inherit

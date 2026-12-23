@@ -9,12 +9,16 @@ Environment="BRANCH_NAME=%i"
 ExecStartPre=-/usr/bin/docker stop bongbot-ai-develop-%i
 ExecStartPre=-/usr/bin/docker rm bongbot-ai-develop-%i
 ExecStartPre=/usr/bin/docker pull mirasi/bongbot-ai-develop:latest
+# the container's user, 65532, must own its folders
+ExecStartPre=/usr/bin/mkdir -p /etc/bongbot/logs-dev /etc/bongbot/ai-data-dev
+ExecStartPre=/usr/bin/chown -R 65532:65532 /etc/bongbot/logs-dev /etc/bongbot/ai-data-dev
 
 ExecStart=/usr/bin/docker run \
   --name bongbot-ai-develop-%i \
   --env-file /etc/bongbot/ai-dev.env \
   --env BRANCH=${BRANCH_NAME} \
   --volume /etc/bongbot/logs-dev:/app/logs \
+  --volume /etc/bongbot/ai-data-dev:/app/data \
   mirasi/bongbot-ai-develop:latest
 
 ExecStop=/usr/bin/docker stop bongbot-ai-develop-%i

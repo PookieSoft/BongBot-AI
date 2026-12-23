@@ -2,7 +2,6 @@ import esbuild from 'esbuild';
 import { cpSync, existsSync, mkdirSync } from 'fs';
 
 const isWatch = process.argv.includes('--watch');
-const minify = process.argv.includes('--minify');
 const isLib = process.argv.includes('--lib');
 
 const standaloneBuildOptions = {
@@ -33,6 +32,8 @@ const libBuildOptions = {
     minify: false,
     sourcemap: true,
     keepNames: true,
+    // bundled CommonJS (via @google/genai) calls require(), which ES modules lack
+    banner: { js: 'import { createRequire } from "module"; const require = createRequire(import.meta.url);' },
 };
 
 const buildOptions = isLib ? libBuildOptions : standaloneBuildOptions;
