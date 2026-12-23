@@ -39,8 +39,8 @@
     "devDependencies": {
         "@google/genai": "^3.12.0",
         "@mswjs/interceptors": "^0.45.16",
-        "@pookiesoft/bongbot-booru": "^1.0.9",
-        "@pookiesoft/bongbot-core": "^1.10.0",
+        "@pookiesoft/bongbot-booru": "^1.0.10",
+        "@pookiesoft/bongbot-core": "^1.10.1",
         "@types/node": "^26.6.12",
         "@vitest/coverage-v8": "^5.1.2",
         "discord.js": "^14.28.1",

@@ -6,35 +6,6 @@ A Discord chatbot built in TypeScript, answering through OpenAI or Google Gemini
 
 The code was migrated from BongBot's `src/commands/chat_ai.ts`. The command takes its model through dependency injection: it depends only on the `AiModel` interface.
 
-## v1.0 Target
-
-We are working on the `v1.0` branch to reach v1.0, which will be merged into `main`. Until the issues below are closed, `v1.0` is the target branch for every pull request: branch from `v1.0` and open pull requests against it, not `main`.
-
-- [#2](https://github.com/PookieSoft/BongBot-AI/issues/2) - AI model contract: inject the model, export `gemini` and `chatgpt`
-- [#3](https://github.com/PookieSoft/BongBot-AI/issues/3) - Fix image generation: search BongBot-Booru with a configurable search term
-- [#4](https://github.com/PookieSoft/BongBot-AI/issues/4) - Let developers set the bot's persona
-- [#5](https://github.com/PookieSoft/BongBot-AI/issues/5) - Chat history: per channel, bounded, and injectable
-- [#6](https://github.com/PookieSoft/BongBot-AI/issues/6) - Add timeouts and friendly errors for AI provider failures
-- [#7](https://github.com/PookieSoft/BongBot-AI/issues/7) - Gemini receives every message twice, and failed replies corrupt chat history
-- [#8](https://github.com/PookieSoft/BongBot-AI/issues/8) - Move AI config out of bongbot-core and update stale model defaults
-- [#9](https://github.com/PookieSoft/BongBot-AI/issues/9) - Migrate from deprecated `@google/generative-ai` to `@google/genai`
-- [#10](https://github.com/PookieSoft/BongBot-AI/issues/10) - Mentions of other users are stripped from chat messages
-- [#11](https://github.com/PookieSoft/BongBot-AI/issues/11) - Add a per-user chat cooldown to protect the free-tier quota
-- [#12](https://github.com/PookieSoft/BongBot-AI/issues/12) - Store chat history in SQLite so it survives restarts
-- [#23](https://github.com/PookieSoft/BongBot-AI/issues/23) - A failed Discord reply crashes the standalone bot
-- [#24](https://github.com/PookieSoft/BongBot-AI/issues/24) - Use `member.displayName` for the author's name
-- [#25](https://github.com/PookieSoft/BongBot-AI/issues/25) - Replies over 4,096 characters fail, but are saved to history
-- [#26](https://github.com/PookieSoft/BongBot-AI/issues/26) - Model failures throw in host bots without a `logs/` folder
-- [#27](https://github.com/PookieSoft/BongBot-AI/issues/27) - Check types, formatting and coverage in CI
-- [#28](https://github.com/PookieSoft/BongBot-AI/issues/28) - Cancel model requests that time out
-- [#29](https://github.com/PookieSoft/BongBot-AI/issues/29) - `/chat` is offered in DMs, where it always fails
-- [#30](https://github.com/PookieSoft/BongBot-AI/issues/30) - Published types import bongbot-core, which consumers do not have
-- [#31](https://github.com/PookieSoft/BongBot-AI/issues/31) - Run the container as a non-root user and shut down on `SIGTERM`
-- [#32](https://github.com/PookieSoft/BongBot-AI/issues/32) - Tidy the package and build settings
-- [#33](https://github.com/PookieSoft/BongBot-AI/issues/33) - Document the core settings and what is sent to AI providers
-- [#34](https://github.com/PookieSoft/BongBot-AI/issues/34) - Log model use, and link errors to their interaction
-- [#35](https://github.com/PookieSoft/BongBot-AI/issues/35) - Turn on secret scanning and push protection
-
 ## Tech Stack:
 
 - Bot: TypeScript, Node 24 (distroless Docker image). The package also supports Bun 1.4.0 or later
