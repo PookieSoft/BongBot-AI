@@ -16,7 +16,11 @@ describe('gemini', () => {
     it('sends the context, history and message, and returns the reply', async () => {
         const requests = captureGemini(modelUrl('env-model'));
 
-        expect(await gemini.reply(REQUEST)).toBe('gemini response');
+        expect(await gemini.reply(REQUEST)).toEqual({
+            text: 'gemini response',
+            model: 'env-model',
+            tokens: 42,
+        });
 
         expect(requests).toHaveLength(1);
         expect(requests[0].apiKey).toBe('env_key');
@@ -75,7 +79,10 @@ function captureGemini(url: string) {
     server.use(
         http.post(url, async ({ request }) => {
             requests.push({ apiKey: request.headers.get('x-goog-api-key'), body: await request.json() });
-            return HttpResponse.json(geminiReply([{ text: 'gemini response' }]));
+            return HttpResponse.json({
+                ...geminiReply([{ text: 'gemini response' }]),
+                usageMetadata: { totalTokenCount: 42 },
+            });
         })
     );
     return requests;

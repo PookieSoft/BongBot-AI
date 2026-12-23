@@ -20,7 +20,7 @@ import { createBooru } from '../images/booru.js';
 import { geminiImages } from '../images/gemini_images.js';
 import type { ImageProvider } from '../images/types.js';
 import { checkTimeout, getFailureReply, withTimeout } from '../models/model_failure.js';
-import type { AiModel, ChatMessage } from '../models/types.js';
+import type { AiModel, ChatMessage, ModelReply } from '../models/types.js';
 
 const COOLDOWN_REPLY = 'Hmph, give me a second!';
 const HEADING = '### ';
@@ -103,43 +103,56 @@ export class ChatCommand {
     async execute(interaction: ChatInputCommandInteraction, client: ChatClient) {
         const member = await fetchMember(interaction.guild, interaction.user.id);
         const input = await nameMentions(interaction.options.getString('input') ?? '', interaction.channel);
-        return await this.chat(input, interaction.user.id, member, interaction.channelId, client);
+        return await this.chat(input, interaction.user.id, member, interaction.channelId, client, interaction.id);
     }
 
     async executeLegacy(msg: Message, client: ChatClient) {
         const member = await fetchMember(msg.guild, msg.author.id);
         const withoutBot = msg.content.replace(new RegExp(`<@!?${client.user!.id}>`, 'g'), '');
         const input = (await nameMentions(withoutBot, msg.channel)).trim();
-        return await this.chat(input, msg.author.id, member, msg.channelId, client);
+        return await this.chat(input, msg.author.id, member, msg.channelId, client, msg.id);
     }
 
-    private async chat(input: string, userId: string, member: GuildMember, channelId: string, client: ChatClient) {
+    private async chat(
+        input: string,
+        userId: string,
+        member: GuildMember,
+        channelId: string,
+        client: ChatClient,
+        requestId: string
+    ) {
         if (!input) throw new Error('No input provided');
         if (!this.cooldown.tryStart(userId)) {
             return await new EMBED_BUILDER().constructEmbedWithRandomFile(COOLDOWN_REPLY);
         }
         const message: ChatMessage = { role: 'user', content: `${member.displayName}: ${input}` };
         const history = await this.history.get(channelId);
+        const startedAt = Date.now();
         let text: string;
         try {
             const reply = await withTimeout(
                 (signal) => this.model.reply({ context: this.context, history, message, signal }),
                 this.timeoutSeconds
             );
-            text = shorten(reply);
+            const details: ModelReply = typeof reply === 'string' ? { text: reply } : reply;
+            text = shorten(details.text);
+            const { model = this.model.name, tokens } = details;
+            const usage = tokens === undefined ? '' : ` (${tokens} tokens)`;
+            const summary = `Chat reply from ${model} in ${Date.now() - startedAt} ms${usage}`;
+            LOGGER.default.info(summary, undefined, toLogSource(requestId));
         } catch (error) {
-            LOGGER.default.error(error as Error);
+            LOGGER.default.error(error as Error, toLogSource(requestId));
             return await new EMBED_BUILDER().constructEmbedWithRandomFile(getFailureReply(error));
         }
         try {
             await this.history.save(channelId, message, { role: 'assistant', content: text });
         } catch (error) {
-            LOGGER.default.error(error as Error);
+            LOGGER.default.error(error as Error, toLogSource(requestId));
         }
-        return await this.buildReply(text, client);
+        return await this.buildReply(text, client, requestId);
     }
 
-    private async buildReply(text: string, client: ChatClient) {
+    private async buildReply(text: string, client: ChatClient, requestId: string) {
         const { imageProvider, imageSearch: searchTerm } = this;
         if (!imageProvider) return await new EMBED_BUILDER().constructEmbedWithRandomFile(text);
         try {
@@ -159,10 +172,15 @@ export class ChatCommand {
                 )
                 .build();
         } catch (error) {
-            LOGGER.default.error(error as Error);
+            LOGGER.default.error(error as Error, toLogSource(requestId));
             return await new EMBED_BUILDER().constructEmbedWithRandomFile(text);
         }
     }
+}
+
+/** loggers save the ID as `correlation_id`; a mention has no interaction, so it uses the message's */
+function toLogSource(id: string) {
+    return { id } as ChatInputCommandInteraction;
 }
 
 function createHistory(): ChatHistoryStore {

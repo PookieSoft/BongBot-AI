@@ -17,7 +17,7 @@ describe('chatgpt', () => {
     it('sends the context, history and message, and returns the reply', async () => {
         const requests = captureOpenAI();
 
-        expect(await chatgpt.reply(REQUEST)).toBe('openai response');
+        expect(await chatgpt.reply(REQUEST)).toEqual({ text: 'openai response', model: 'env-model', tokens: 42 });
 
         expect(requests).toEqual([
             {
@@ -54,6 +54,11 @@ describe('chatgpt', () => {
         const requests = captureOpenAI('https://ai.example.com/api/v1/chat/completions');
         await createChatGpt({ url: 'https://ai.example.com/api' }).reply(REQUEST);
         expect(requests).toHaveLength(1);
+    });
+
+    it('leaves out the tokens when the service does not count them', async () => {
+        server.use(http.post(OPENAI_URL, () => HttpResponse.json({ choices: [{ message: { content: 'hi' } }] })));
+        expect(await chatgpt.reply(REQUEST)).toEqual({ text: 'hi', model: 'env-model' });
     });
 
     it('throws when the API key is missing', async () => {
@@ -99,7 +104,10 @@ function captureOpenAI(url = OPENAI_URL) {
     server.use(
         http.post(url, async ({ request }) => {
             requests.push({ authorization: request.headers.get('authorization'), body: await request.json() });
-            return HttpResponse.json({ choices: [{ message: { content: 'openai response' } }] });
+            return HttpResponse.json({
+                choices: [{ message: { content: 'openai response' } }],
+                usage: { total_tokens: 42 },
+            });
         })
     );
     return requests;

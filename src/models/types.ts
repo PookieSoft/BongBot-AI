@@ -5,7 +5,7 @@ export interface AiModel {
      * turns the persona and the conversation so far into the bot's reply;
      * throws on failure, ideally an error with the HTTP `status`
      */
-    reply(request: ChatRequest): Promise<string>;
+    reply(request: ChatRequest): Promise<string | ModelReply>;
 }
 
 export interface ChatRequest {
@@ -22,4 +22,12 @@ export interface ChatMessage {
     role: 'user' | 'assistant';
     /** user messages start with the author's name, e.g. "Nick: hello" */
     content: string;
+}
+
+export interface ModelReply {
+    text: string;
+    /** for the log, e.g. `gemini-3.1-flash-lite`; defaults to the model's `name` */
+    model?: string;
+    /** used by the whole request, for the log */
+    tokens?: number;
 }
