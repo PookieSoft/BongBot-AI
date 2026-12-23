@@ -273,6 +273,7 @@ await client.login(process.env.DISCORD_TOKEN);
 
 - **When the model fails or takes longer than `AI_TIMEOUT_SECONDS`, `execute` returns a friendly reply** and logs the full error. Users never see the provider's own message.
 - **A request that takes too long is cancelled,** but it can still count towards your quota. Google says it charges for cancelled requests.
+- **Each reply logs its model, time taken and token count,** but never the messages.
 - **Logs go to the `logs` folder** in your bot's working directory. If there is no such folder, they go to the console.
 - **The logger needs a session ID.** Set one when your bot starts: `process.env.SESSION_ID = crypto.randomUUID()`. Bots started with `@pookiesoft/bongbot-core` already have one.
 - `execute` still throws for other problems, such as `/chat` used in a server the bot has not joined, so catch errors as above. Bots started with `@pookiesoft/bongbot-core` already do this.
@@ -317,7 +318,7 @@ export const chat = chatbot.getData(ollama);
 - `history` holds the earlier messages, oldest first. `message` is the new one, and is not in `history`.
 - Each message has a `role` (`user` or `assistant`) and its `content`. User messages start with the author's name, e.g. `Nick: hello`.
 - `signal` is aborted when the bot stops waiting, after 30 seconds by default. Pass it on to cancel the request.
-- Return the reply as text, or throw if there is none. A failed reply is not added to the history.
+- Return the reply as text, or throw if there is none. To log more about it, return `{ text, model, tokens }` instead. A failed reply is not added to the history.
 - Give the error the HTTP `status` if you have it. The bot then tells users whether it is out of quota (402 or 429) or busy (503).
 
 ## Local Development

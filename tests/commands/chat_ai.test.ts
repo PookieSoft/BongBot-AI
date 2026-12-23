@@ -183,6 +183,55 @@ describe('chat command', () => {
         ).rejects.toThrow('No input provided');
     });
 
+    describe('log', () => {
+        const DETAILED = { text: 'a secret reply', model: 'fake-1', tokens: 42 };
+
+        it.each([
+            ['the model, time and tokens', DETAILED, 'Chat reply from fake-1 in 1500 ms (42 tokens)'],
+            [
+                'what it knows of a model that returns only text',
+                'a secret reply',
+                'Chat reply from Fake Model in 1500 ms',
+            ],
+        ])('has %s, but no messages', async (_description, reply, expected) => {
+            vi.useFakeTimers();
+            const logged = vi.spyOn(LOGGER.default, 'info');
+            const model: AiModel = {
+                name: 'Fake Model',
+                async reply() {
+                    vi.advanceTimersByTime(1_500);
+                    return reply;
+                },
+            };
+            const interaction = createInteraction();
+
+            await chatbot.getData(model).execute(interaction, FAKE_CLIENT);
+            vi.useRealTimers();
+
+            expect(logged).toHaveBeenCalledExactlyOnceWith(expected, undefined, { id: interaction.id });
+            expect(mockRandomFileEmbed).toHaveBeenCalledExactlyOnceWith('a secret reply');
+        });
+
+        it.each([
+            ['command', (chat: ChatCommand) => chat.execute(createInteraction(), FAKE_CLIENT), 'interaction_id'],
+            ['mention', (chat: ChatCommand) => chat.executeLegacy(createMessage('hello'), FAKE_CLIENT), 'message_id'],
+        ])('links every error to its %s', async (_description, run, id) => {
+            const logged = vi.spyOn(LOGGER.default, 'error');
+            const failure = new Error('failed');
+            const fail = vi.fn().mockRejectedValue(failure);
+            const options = { history: { get: async () => [], save: fail }, imageProvider: { find: fail } };
+
+            await run(chatbot.getData({ name: 'Broken', reply: fail }, options));
+            await run(chatbot.getData(createModel(), options));
+
+            expect(logged.mock.calls).toEqual([
+                [failure, { id }],
+                [failure, { id }],
+                [failure, { id }],
+            ]);
+        });
+    });
+
     describe('history', () => {
         it('survives a restart by default', async () => {
             vi.stubEnv('AI_DATABASE_PATH', path.join(createTemporaryFolder(), 'ai.db'));
@@ -243,7 +292,7 @@ describe('chat command', () => {
             const history = { get: async () => [], save: vi.fn().mockRejectedValue(error) };
             await chatbot.getData(createModel(), { history }).execute(createInteraction(), FAKE_CLIENT);
             expect(mockRandomFileEmbed).toHaveBeenCalledExactlyOnceWith('reply 1');
-            expect(logged).toHaveBeenCalledExactlyOnceWith(error);
+            expect(logged).toHaveBeenCalledExactlyOnceWith(error, { id: 'interaction_id' });
         });
 
         it('remembers the conversation for each channel separately', async () => {
@@ -421,7 +470,7 @@ describe('chat command', () => {
             expect(await chat.executeLegacy(createMessage('hello'), FAKE_CLIENT)).toBe(RANDOM_FILE_PAYLOAD);
 
             expect(mockRandomFileEmbed.mock.calls).toEqual([[reply], [reply]]);
-            expect(logError.mock.calls).toEqual([[error], [error]]);
+            expect(logError.mock.calls.map(([logged]) => logged)).toEqual([error, error]);
         });
 
         it('gives up on a model that takes 30 seconds, cancels its request, and logs it', async () => {
@@ -436,7 +485,8 @@ describe('chat command', () => {
                 'Ugh, I was thinking too hard... Ask me again.'
             );
             expect(logError).toHaveBeenCalledExactlyOnceWith(
-                expect.objectContaining({ message: 'No reply within 30 seconds' })
+                expect.objectContaining({ message: 'No reply within 30 seconds' }),
+                expect.anything()
             );
             expect(reply.mock.calls[0][0].signal!.aborted).toBe(true);
         });
@@ -459,7 +509,8 @@ describe('chat command', () => {
                 'Ugh, I was thinking too hard... Ask me again.'
             );
             expect(logError).toHaveBeenCalledExactlyOnceWith(
-                expect.objectContaining({ message: 'No reply within 60 seconds' })
+                expect.objectContaining({ message: 'No reply within 60 seconds' }),
+                expect.anything()
             );
         });
 
@@ -565,7 +616,8 @@ describe('chat command', () => {
             const imageProvider = { find: async () => null };
             await chatbot.getData(createModel(), { imageProvider }).execute(createInteraction(), FAKE_CLIENT);
             expect(logError).toHaveBeenCalledExactlyOnceWith(
-                expect.objectContaining({ message: 'No picture found (search term: none)' })
+                expect.objectContaining({ message: 'No picture found (search term: none)' }),
+                expect.anything()
             );
         });
 
@@ -617,7 +669,7 @@ describe('chat command', () => {
             expect(await chat.execute(createInteraction(), FAKE_CLIENT)).toBe(RANDOM_FILE_PAYLOAD);
 
             expect(mockRandomFileEmbed).toHaveBeenCalledExactlyOnceWith('reply 1');
-            expect(logError).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ message }));
+            expect(logError).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ message }), expect.anything());
         });
 
         it('accepts a picture of exactly 10 MiB', async () => {
@@ -675,6 +727,7 @@ function createInteraction({
     guild = { members: { fetch: async () => member } },
 }: InteractionOptions = {}) {
     return {
+        id: 'interaction_id',
         options: { getString: () => input },
         user: { id: userId },
         guildId,
@@ -704,6 +757,7 @@ function createMessage(
     userId: string = randomUUID()
 ) {
     return {
+        id: 'message_id',
         content,
         author: { id: userId },
         channelId,

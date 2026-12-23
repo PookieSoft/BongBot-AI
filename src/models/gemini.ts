@@ -13,13 +13,14 @@ export function createGemini({ apiKey, model }: GeminiOptions = {}): AiModel {
             const { googleai } = readConfig();
             const key = apiKey ?? googleai.apiKey;
             if (!key) throw new Error('Google API key not set');
-            const { text } = await new GoogleGenAI({ apiKey: key }).models.generateContent({
-                model: model ?? googleai.model,
+            const usedModel = model ?? googleai.model;
+            const { text, usageMetadata } = await new GoogleGenAI({ apiKey: key }).models.generateContent({
+                model: usedModel,
                 contents: [...history, message].map(toContent),
                 config: { systemInstruction: context, maxOutputTokens: MAX_OUTPUT_TOKENS, abortSignal: signal },
             });
             if (!text) throw new Error('No response from AI - potentially malicious prompt?');
-            return text;
+            return { text, model: usedModel, tokens: usageMetadata?.totalTokenCount };
         },
     };
 }

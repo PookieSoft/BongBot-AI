@@ -16,8 +16,9 @@ export function createChatGpt({ apiKey, model, url }: ChatGptOptions = {}): AiMo
             if (!key) throw new Error('OpenAI API key not set');
             const baseUrl = (url ?? openai.url).replace(/\/$/, '');
             const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` };
+            const usedModel = model ?? openai.model;
             const body = {
-                model: model ?? openai.model,
+                model: usedModel,
                 messages: [{ role: 'system', content: context }, ...history, message],
             };
             const response = await CALLER.post(baseUrl, '/v1/chat/completions', headers, body, signal).catch(
@@ -25,7 +26,7 @@ export function createChatGpt({ apiKey, model, url }: ChatGptOptions = {}): AiMo
             );
             const text: string | null = response.choices[0].message.content;
             if (!text) throw new Error('No response from AI');
-            return text;
+            return { text, model: usedModel, tokens: response.usage?.total_tokens };
         },
     };
 }
