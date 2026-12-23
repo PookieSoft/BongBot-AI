@@ -34,6 +34,33 @@ jobs:
               if: ${{ !cancelled() }}
               run: npm run format:check
 
+    # composite bots may import the package under Bun; the bot itself runs on Node
+    test-bun:
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+            packages: read
+        strategy:
+            fail-fast: false
+            matrix:
+                bun-version: ['1.4.0', latest]
+        steps:
+            - uses: actions/checkout@v5
+            - uses: PookieSoft/workflows/.github/actions/setup-runtime@v1
+              with:
+                  runtime: node
+            - uses: PookieSoft/workflows/.github/actions/install-deps@v1
+              with:
+                  runtime: node
+              env:
+                  NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+            - uses: PookieSoft/workflows/.github/actions/setup-runtime@v1
+              with:
+                  runtime: bun
+                  bun-version: ${{ matrix.bun-version }}
+            - name: Run tests under Bun
+              run: bun run test:bun
+
     ci:
         uses: PookieSoft/workflows/.github/workflows/pr-ci.yml@v1
         with:

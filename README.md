@@ -181,7 +181,7 @@ sudo systemctl start bongbot-ai
 
 ## Use in Your Own Bot
 
-Any discord.js bot can run `/chat` alongside its own commands. It needs Node 24 or later. You only import `@pookiesoft/bongbot-ai`: the BongBot code it uses is bundled into the package.
+Any discord.js bot can run `/chat` alongside its own commands. It needs Node 24 or later, or Bun 1.4.0 or later. You only import `@pookiesoft/bongbot-ai`: the BongBot code it uses is bundled into the package.
 
 ### 1. Install the Package
 
@@ -371,6 +371,9 @@ Tests use Vitest. HTTP calls are mocked with MSW, so no API keys are needed:
 ```bash
 # Run all tests
 npm test
+
+# Run all tests under Bun, without coverage
+npm run test:bun
 
 # Watch mode
 npx vitest
