@@ -43,23 +43,26 @@ Use Docker for local development too.
 
 ## Environment Variables
 
-| Variable               | Required              | Description                                                                  |
-| ---------------------- | --------------------- | ---------------------------------------------------------------------------- |
-| `DISCORD_API_KEY`      | ✅                    | Your Discord bot token                                                       |
-| `DISCORD_CHANNEL_ID`   | ❌                    | Default channel ID for info card on bot launch                               |
-| `OPENAI_ACTIVE`        | ❌                    | `true` or `false`: use OpenAI (default `false`)                              |
-| `OPENAI_API_KEY`       | When OpenAI is active | OpenAI API key                                                               |
-| `OPENAI_MODEL`         | ❌                    | OpenAI model (default `gpt-6-luna`)                                          |
-| `OPENAI_URL`           | ❌                    | API address, without `/v1` (default `https://api.openai.com`)                |
-| `GOOGLEAI_ACTIVE`      | ❌                    | `true` or `false`: use Gemini (default `false`)                              |
-| `GOOGLEAI_API_KEY`     | When Gemini is active | Google AI API key                                                            |
-| `GOOGLEAI_MODEL`       | ❌                    | Gemini text model (default `gemini-3.1-flash-lite`)                          |
-| `GOOGLEAI_IMAGE_MODEL` | ❌                    | Gemini image model (default `gemini-3.1-flash-image`, paid keys only)        |
-| `AI_COOLDOWN_SECONDS`  | ❌                    | Seconds each user waits between messages (default `10`, `0` turns it off)    |
-| `AI_DATABASE_PATH`     | ❌                    | Where to keep the [chat history](#chat-history) (default `./data/ai.db`)     |
-| `AI_TIMEOUT_SECONDS`   | ❌                    | Seconds to wait for the model before giving up (default `30`, at most `900`) |
-| `AI_IMAGE_PROVIDER`    | ❌                    | Where [pictures](#pictures) come from: `booru` (default) or `gemini`         |
-| `AI_IMAGE_SEARCH`      | ❌                    | What to search the booru for, e.g. `tsundere` (no default)                   |
+| Variable               | Required              | Description                                                                        |
+| ---------------------- | --------------------- | ---------------------------------------------------------------------------------- |
+| `DISCORD_API_KEY`      | ✅                    | Your Discord bot token                                                             |
+| `DISCORD_CHANNEL_ID`   | ❌                    | Default channel ID for info card on bot launch                                     |
+| `ENV`                  | ❌                    | `prod` shows the release version on the info card; anything else shows `dev build` |
+| `BRANCH`               | ❌                    | Branch whose latest commit the info card shows (default `main`)                    |
+| `DEFAULT_LOGGER`       | ❌                    | `default` logs to a SQLite database in `logs`; `file` logs to a text file there    |
+| `OPENAI_ACTIVE`        | ❌                    | `true` or `false`: use OpenAI (default `false`)                                    |
+| `OPENAI_API_KEY`       | When OpenAI is active | OpenAI API key                                                                     |
+| `OPENAI_MODEL`         | ❌                    | OpenAI model (default `gpt-6-luna`)                                                |
+| `OPENAI_URL`           | ❌                    | API address, without `/v1` (default `https://api.openai.com`)                      |
+| `GOOGLEAI_ACTIVE`      | ❌                    | `true` or `false`: use Gemini (default `false`)                                    |
+| `GOOGLEAI_API_KEY`     | When Gemini is active | Google AI API key                                                                  |
+| `GOOGLEAI_MODEL`       | ❌                    | Gemini text model (default `gemini-3.1-flash-lite`)                                |
+| `GOOGLEAI_IMAGE_MODEL` | ❌                    | Gemini image model (default `gemini-3.1-flash-image`, paid keys only)              |
+| `AI_COOLDOWN_SECONDS`  | ❌                    | Seconds each user waits between messages (default `10`, `0` turns it off)          |
+| `AI_DATABASE_PATH`     | ❌                    | Where to keep the [chat history](#chat-history) (default `./data/ai.db`)           |
+| `AI_TIMEOUT_SECONDS`   | ❌                    | Seconds to wait for the model before giving up (default `30`, at most `900`)       |
+| `AI_IMAGE_PROVIDER`    | ❌                    | Where [pictures](#pictures) come from: `booru` (default) or `gemini`               |
+| `AI_IMAGE_SEARCH`      | ❌                    | What to search the booru for, e.g. `tsundere` (no default)                         |
 
 - `OPENAI_ACTIVE` and `GOOGLEAI_ACTIVE` choose the standalone bot's model. In your own bot, you choose it in code.
 - OpenAI takes precedence if both providers are active.
@@ -106,6 +109,22 @@ A listed Gemini model may still have no free quota. See [Gemini API pricing](htt
 Chat works only in servers, not in DMs.
 
 Each user can send one message every 10 seconds, across all channels and servers. Sooner than that, the bot asks them to wait and does not call the model, which protects your quota. Change this with `AI_COOLDOWN_SECONDS`.
+
+## Privacy
+
+**Each message to the bot is sent to the AI provider you choose:** OpenAI, Google, or the service in `OPENAI_URL`. The request holds:
+
+- The message and its author's display name.
+- The channel's [recent chat with the bot](#chat-history), up to 100 messages, with the names of everyone who wrote them.
+- The names of any people, roles and channels mentioned.
+
+The bot does not send other messages in the channel, or anyone's Discord ID.
+
+- **On Google's free tier, Google may use what you send to improve its products,** and people may read it. See the [Gemini API terms](https://ai.google.dev/gemini-api/terms).
+- **If Gemini draws the pictures,** each reply is also sent to Google, whichever model wrote it. Searching for pictures sends only your search tags.
+- **The bot also saves recent chat** on its own server. See [Storage](#storage).
+
+Tell your server's members before you add the bot.
 
 ## Pictures
 
