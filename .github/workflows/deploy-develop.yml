@@ -40,6 +40,11 @@ jobs:
             runtime: node
             build-docker: true
             smoke-test: true
+            # a made-up key: the bot makes no model request at startup
+            smoke-test-env: |
+                OPENAI_ACTIVE=true
+                OPENAI_API_KEY=smoke-test
+                AI_IMAGE_SEARCH=tsundere
             ssh-deploy: true
             docker-image-name: bongbot-ai-develop
             service-name-prefix: bongbot-ai-develop
