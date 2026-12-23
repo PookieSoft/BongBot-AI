@@ -37,7 +37,7 @@ We are working on the `v1.0` branch to reach v1.0, which will be merged into `ma
 
 ## Tech Stack:
 
-- Bot: TypeScript, Node 24 (distroless Docker image)
+- Bot: TypeScript, Node 24 (distroless Docker image). The package also supports Bun 1.4.0 or later
 - Bundler: esbuild
 - Models: OpenAI chat completions (over `Caller`), Google Gemini (`@google/genai`)
 - Testing: Vitest (`@vitest/coverage-v8`), MSW
@@ -68,7 +68,7 @@ The rules in this file are specific to this project and take precedence over the
         - `select_model.ts` - Picks the standalone bot's model from the environment
 - `tests/` - Test files, mirroring the `src/` layout
     - `setup.ts` - MSW lifecycle and a silent logger, so tests never write to `logs/`
-    - `mocks/server.ts` - MSW server and default OpenAI and Gemini handlers
+    - `mocks/server.ts` - MSW server and default OpenAI and Gemini handlers, with its own set-up for Bun
 - `daemons/` - systemd units for production and per-branch dev deployments
 - `logs/` - Runtime logs (in `.gitignore`, never commit)
 - `data/` - The SQLite database, with users' messages (in `.gitignore`, never commit)
@@ -126,6 +126,9 @@ npm run build-dev
 
 # Run all tests with coverage
 npm test
+
+# Run all tests under Bun
+npm run test:bun
 
 # Run a single test file (coverage off, as one file cannot reach 100%)
 npx vitest run --coverage.enabled=false tests/commands/chat_ai.test.ts
