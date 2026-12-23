@@ -1,6 +1,6 @@
 name: PR CI & Test
 
-# Thin caller for PookieSoft/workflows pr-ci.
+# Checks types and formatting, and calls PookieSoft/workflows pr-ci for the rest.
 
 on:
     pull_request:
@@ -13,6 +13,27 @@ permissions:
     packages: read
 
 jobs:
+    checks:
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+            packages: read
+        steps:
+            - uses: actions/checkout@v5
+            - uses: PookieSoft/workflows/.github/actions/setup-runtime@v1
+              with:
+                  runtime: node
+            - uses: PookieSoft/workflows/.github/actions/install-deps@v1
+              with:
+                  runtime: node
+              env:
+                  NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+            - name: Check types
+              run: npm run typecheck
+            - name: Check formatting
+              if: ${{ !cancelled() }}
+              run: npm run format:check
+
     ci:
         uses: PookieSoft/workflows/.github/workflows/pr-ci.yml@v1
         with:
