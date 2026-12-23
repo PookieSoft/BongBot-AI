@@ -2,7 +2,6 @@ import esbuild from 'esbuild';
 import { cpSync, existsSync, mkdirSync } from 'fs';
 
 const isWatch = process.argv.includes('--watch');
-const minify = process.argv.includes('--minify');
 const isLib = process.argv.includes('--lib');
 
 const standaloneBuildOptions = {
