@@ -107,7 +107,7 @@ Rules:
 - Work in small increments: one behaviour per Red-Green-Refactor cycle.
 - Bug fixes start with a test that reproduces the bug and fails before the fix is applied.
 - Do not delete, skip (`.skip`, `xit`, `.todo`), or weaken existing tests to make a change pass. If a test is genuinely wrong, fix the test as its own explicit step and explain why.
-- Run the relevant test file after each step, and run the full suite (`npm test`) before considering a task complete. Coverage must not decrease.
+- Run the relevant test file after each step, and run the full suite (`npm test`) before considering a task complete. Coverage must stay at 100%, or `npm test` fails. CI also runs `npm run typecheck` and `npm run format:check`.
 - When reporting work, state the test(s) written, that they were observed failing, and that they now pass.
 - Once a Red - Green - Refactor cycle is complete, commit that increment.
 - Negative paths must be explicitly tested. If a branch is unreachable, ask "why". If it is truly unreachable, remove it.
@@ -139,6 +139,9 @@ npx vitest
 # Format all files with Prettier / check formatting without writing
 npm run format
 npm run format:check
+
+# Check types in src/ and tests/
+npm run typecheck
 ```
 
 ### Entry Point and Bot Lifecycle

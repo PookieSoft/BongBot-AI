@@ -24,6 +24,7 @@
         "prepublishOnly": "npm run build:lib",
         "build-dev": "mkdir -p data logs && docker build --secret id=NODE_AUTH_TOKEN,env=NODE_AUTH_TOKEN -t bongbot-ai . && docker run --rm --user \"$(id -u):$(id -g)\" --env-file .env --volume ./logs:/app/logs --volume ./data:/app/data bongbot-ai",
         "test": "vitest run --silent",
+        "typecheck": "tsc -p tsconfig.test.json",
         "format": "prettier --write .",
         "format:check": "prettier --check ."
     },
