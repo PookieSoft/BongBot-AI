@@ -133,6 +133,8 @@ npm run typecheck
 1. Calls bongbot-core's `basicStart` with `buildCommands`, which checks the AI settings; core checks the Discord token and handles slash commands
 2. On `messageCreate`, sends mentions with text to the chatbot (`executeLegacy`); a mention without text gets a hint
 
+On `SIGINT` or `SIGTERM`, core runs the registered cleanup, disconnects and exits. `SqliteChatHistoryStore` registers its own cleanup with core's `onShutdown`, so a host bot does not have to close it.
+
 `src/index.ts` is the package entry for composite bots. It exports `chatbot`, whose `getData(model)` builds the command, the `gemini` and `chatgpt` models, and the types for writing a custom model.
 
 ### Command Structure
