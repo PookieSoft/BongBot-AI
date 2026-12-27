@@ -39,7 +39,7 @@
     "devDependencies": {
         "@google/genai": "^3.12.0",
         "@mswjs/interceptors": "^0.45.16",
-        "@pookiesoft/bongbot-booru": "^1.0.10",
+        "@pookiesoft/bongbot-booru": "^1.2.0",
         "@pookiesoft/bongbot-core": "^2.0.2",
         "@types/node": "^26.6.12",
         "@vitest/coverage-v8": "^5.1.2",
