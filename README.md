@@ -200,9 +200,11 @@ npm install @pookiesoft/bongbot-ai discord.js@14
 
 ### 2. Choose the Response Images (Optional)
 
-Replies without a [picture from Safebooru](#pictures), and error messages, attach a random picture. **You can skip this step:** the package comes with its own, and uses them without any setup.
+Replies without a [picture from Safebooru](#pictures), and error messages, attach a random picture. **You can skip this step:** the package comes with its own pictures.
 
-It is different if you bundle your bot into one file. The pictures then come from a `responses` folder beside that file, and replies are sent without one if the folder is missing. Fill it with your own pictures, or copy the package's:
+To use your own, put them in `dist/responses`, in the folder your bot runs from. They replace the package's pictures.
+
+If you bundle your bot into one file, the package's pictures are not in the bundle, and those replies are sent without one. To keep them, copy them over:
 
 ```bash
 mkdir -p dist/responses
