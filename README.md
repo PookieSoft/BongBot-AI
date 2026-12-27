@@ -198,9 +198,11 @@ npm install @pookiesoft/bongbot-ai discord.js@14
 
 `discord.js` 14 is a peer dependency, so your bot must install it itself.
 
-### 2. Copy the Response Images (Only If You Bundle Your Bot)
+### 2. Choose the Response Images (Optional)
 
-Replies without a [picture from Safebooru](#pictures), and error messages, attach a random one that ships with the package. If you bundle your bot into one file, copy those pictures to a `responses` folder beside that file. Without them, the replies are sent without a picture:
+Replies without a [picture from Safebooru](#pictures), and error messages, attach a random picture. **You can skip this step:** the package comes with its own, and uses them without any setup.
+
+It is different if you bundle your bot into one file. The pictures then come from a `responses` folder beside that file, and replies are sent without one if the folder is missing. Fill it with your own pictures, or copy the package's:
 
 ```bash
 mkdir -p dist/responses
