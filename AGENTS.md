@@ -8,7 +8,7 @@ The code was migrated from BongBot's `src/commands/chat_ai.ts`. The command take
 
 ## Tech Stack:
 
-- Bot: TypeScript, Node 24 (distroless Docker image). The package also supports Bun 1.4.0 or later
+- Bot: TypeScript, Node 26 (distroless Docker image). The package also supports Bun 1.4.0 or later
 - Bundler: esbuild
 - Models: OpenAI chat completions (over `Caller`), Google Gemini (`@google/genai`)
 - Testing: Vitest (`@vitest/coverage-v8`), MSW
