@@ -248,6 +248,18 @@ describe('chat command', () => {
             ]);
         });
 
+        it('closes any history store when the process is told to stop', async () => {
+            const exit = vi.spyOn(process, 'exit').mockReturnValue(undefined as never);
+            const history = { get: vi.fn(), save: vi.fn(), close: vi.fn() };
+            chatbot.getData(createModel(), { history });
+
+            process.emit('SIGTERM', 'SIGTERM');
+
+            expect(history.close).toHaveBeenCalledOnce();
+            await vi.waitFor(() => expect(exit).toHaveBeenCalled());
+            exit.mockRestore();
+        });
+
         it('is kept in memory, with a warning, when the database folder does not exist', async () => {
             const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
             const folder = path.join(createTemporaryFolder(), 'missing');

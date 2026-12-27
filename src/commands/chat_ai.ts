@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { AttachmentBuilder, InteractionContextType, SlashCommandBuilder, cleanContent } from 'discord.js';
-import { EMBED_BUILDER, LOGGER } from '@pookiesoft/bongbot-core';
+import { EMBED_BUILDER, LOGGER, onShutdown } from '@pookiesoft/bongbot-core';
 import type {
     ChatInputCommandInteraction,
     Client,
@@ -80,6 +80,7 @@ export class ChatCommand {
         this.cooldown = new Cooldown(cooldownSeconds);
         this.timeoutSeconds = checkTimeout(timeoutSeconds);
         this.history = history ?? createHistory();
+        onShutdown('the chat history', () => this.close());
         this.fullDesc = {
             options: [
                 {
@@ -95,7 +96,7 @@ export class ChatCommand {
         return this.data.toJSON();
     }
 
-    /** closes the chat history; call it when the bot shuts down */
+    /** closes the chat history; runs by itself on SIGINT or SIGTERM */
     close() {
         this.history.close?.();
     }

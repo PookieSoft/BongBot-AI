@@ -198,16 +198,18 @@ npm install @pookiesoft/bongbot-ai discord.js@14
 
 `discord.js` 14 is a peer dependency, so your bot must install it itself.
 
-### 2. Copy the Response Images
+### 2. Choose the Response Images (Optional)
 
-Replies without a [picture from Safebooru](#pictures), and error messages, attach a random one from `./dist/responses`, relative to your bot's working directory. **Copy the bundled pictures there, or those replies fail:**
+Replies without a [picture from Safebooru](#pictures), and error messages, attach a random picture. **You can skip this step:** the package comes with its own pictures.
+
+To use your own, put them in `dist/responses`, in the folder your bot runs from. They replace the package's pictures.
+
+If you bundle your bot into one file, the package's pictures are not in the bundle, and those replies are sent without one. To keep them, copy them over:
 
 ```bash
 mkdir -p dist/responses
 cp -r node_modules/@pookiesoft/bongbot-ai/dist/responses/. dist/responses/
 ```
-
-Bots built on `@pookiesoft/bongbot-core` usually have this folder already.
 
 ### 3. Choose a Model and Register the Command
 
@@ -228,7 +230,7 @@ Build the command once, as each one keeps its own cooldowns. To set the cooldown
 - `{ history: new MemoryChatHistoryStore() }` writes nothing to disk, and forgets everything on restart.
 - Your own object that implements `ChatHistoryStore` can keep it anywhere.
 
-Call `chat.close()` when your bot shuts down, to close the database.
+The database closes by itself when the process receives `SIGINT` or `SIGTERM`. Building the command adds a handler for both signals. If your bot has a handler of its own, it still decides when to exit. If it has none, the process exits once the database is closed.
 
 To show [pictures](#pictures), set `AI_IMAGE_SEARCH` before you build the command, or use `chatbot.getData(gemini, { imageSearch: 'tsundere' })`. To generate them, use `{ imageProvider: geminiImages }`, or `createGeminiImages({ apiKey, model })` to set the key in code. You can also pass your own object that implements `ImageProvider`.
 
