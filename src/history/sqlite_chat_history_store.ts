@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { LOGGER, onShutdown } from '@pookiesoft/bongbot-core';
+import { LOGGER } from '@pookiesoft/bongbot-core';
 import { readConfig } from '../config.js';
 import { openDatabase, runTransaction } from '../helpers/open_database.js';
 import type { ChatMessage } from '../models/types.js';
@@ -15,7 +15,6 @@ export class SqliteChatHistoryStore implements ChatHistoryStore {
 
     constructor(databasePath = readConfig().databasePath) {
         this.database = openDatabase(databasePath);
-        onShutdown('the chat history', () => this.close());
         this.removeIdle();
         this.cleanUpTimer = setInterval(() => this.cleanUp(), CLEAN_UP_INTERVAL_MS).unref();
     }

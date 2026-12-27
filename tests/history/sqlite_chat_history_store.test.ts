@@ -93,16 +93,6 @@ describe('SqliteChatHistoryStore', () => {
         store.close();
         expect(vi.getTimerCount()).toBe(0);
     });
-
-    it('closes itself when the process is told to stop', async () => {
-        const exit = vi.spyOn(process, 'exit').mockReturnValue(undefined as never);
-        const store = new SqliteChatHistoryStore(createFile());
-
-        process.emit('SIGTERM', 'SIGTERM');
-
-        await expect(store.get('chat')).rejects.toThrow('database is not open');
-        await vi.waitFor(() => expect(exit).toHaveBeenCalled());
-    });
 });
 
 function createFile() {
